@@ -41,12 +41,13 @@
     },
     {
       "name": "dispatch",
-      "description": "Dispatch OpenSpec changes to codex or omp (oh-my-pi) lanes in herdr worktrees — OpenSpec tracks the progress, the orchestrator verifies and opens the pull request",
+      "description": "Dispatch OpenSpec changes to codex, omp (oh-my-pi) or agy (Antigravity CLI) lanes in herdr worktrees — OpenSpec tracks the progress, the orchestrator verifies and opens the pull request",
       "source": "./",
       "strict": false,
       "skills": [
         "./dispatch/codex",
-        "./dispatch/omp"
+        "./dispatch/omp",
+        "./dispatch/agy"
       ]
     },
     {

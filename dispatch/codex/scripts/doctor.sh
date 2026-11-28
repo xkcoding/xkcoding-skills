@@ -2,8 +2,8 @@
 # dispatch plugin environment diagnostic script
 # Outputs a JSON report of the tools and environment a dispatch depends on.
 #
-# Usage: doctor.sh [--executor codex|omp]   (default codex)
-# The same file ships in dispatch/codex and dispatch/omp; only the executor's own checks differ.
+# Usage: doctor.sh [--executor codex|omp|agy]   (default codex)
+# The same file ships in dispatch/codex, dispatch/omp and dispatch/agy; only the executor's own checks differ.
 #
 # Read-only: never installs, logs in, or initializes anything.
 # Tools are detected by RUNNING their version command, never by `command -v`:
@@ -17,19 +17,20 @@ VERIFIED_OPENSPEC="1.13.1"
 VERIFIED_HERDR="0.9.0"
 VERIFIED_CODEX="0.155.0"
 VERIFIED_OMP="18.15.0"
+VERIFIED_AGY="1.5.18"
 SANDBOX_RUNTIME="0.0.26"   # pinned in lane-guard/package.json
 
 executor="codex"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --executor)
-      if [[ $# -lt 2 ]]; then printf '{"error":"--executor needs a value: codex or omp"}\n'; exit 2; fi
+      if [[ $# -lt 2 ]]; then printf '{"error":"--executor needs a value: codex, omp or agy"}\n'; exit 2; fi
       executor="$2"; shift 2 ;;
     *) printf '{"error":"unknown argument: %s"}\n' "$1"; exit 2 ;;
   esac
 done
-if [[ "$executor" != "codex" && "$executor" != "omp" ]]; then
-  printf '{"error":"--executor must be codex or omp"}\n'
+if [[ "$executor" != "codex" && "$executor" != "omp" && "$executor" != "agy" ]]; then
+  printf '{"error":"--executor must be codex, omp or agy"}\n'
   exit 2
 fi
 script_dir="${BASH_SOURCE[0]}"
@@ -110,6 +111,26 @@ gh_authenticated=$(bool quiet gh auth status)
 if [[ "$executor" == "codex" ]]; then
   t_codex=$(probe_tool codex --version)
   codex_logged_in=$(bool quiet codex login status)
+elif [[ "$executor" == "agy" ]]; then
+  t_agy=$(probe_tool agy --version)
+  # Sign-in and model, read through slash commands that start no turn and spend no quota. They run in an empty
+  # scratch directory: in a repository agy would load its .agents/ configuration, outside any sandbox.
+  agy_signed_in="false"
+  agy_model=""
+  if quiet agy --version && quiet jq --version && scratch=$(mktemp -d 2>/dev/null); then
+    agy_signed_in=$(bool quiet sh -c 'cd "$1" && agy -p /usage --output-format json 2>/dev/null | jq -e '"'"'.status == "SUCCESS" and (.response | length) > 0'"'"'' _ "$scratch")
+    agy_model=$(cd "$scratch" && agy -p /model --output-format json 2>/dev/null | jq -r '.command.data.id // empty' 2>/dev/null)
+    rmdir "$scratch" 2>/dev/null
+  fi
+  agy_herdr_integration="false"
+  if [[ "$(herdr integration status 2>/dev/null)" =~ (^|$'\n')[[:space:]]*antigravity-cli:[[:space:]]*current ]]; then
+    agy_herdr_integration="true"
+  fi
+  # agy lanes rely on agy's own terminal sandbox, which runs on macOS and Linux
+  agy_platform_ok="false"
+  if [[ "${OSTYPE:-}" == darwin* || "${OSTYPE:-}" == linux* ]]; then
+    agy_platform_ok="true"
+  fi
 else
   t_omp=$(probe_tool omp --version)
   t_rg=$(probe_tool rg --version)
@@ -166,6 +187,7 @@ if repo_root=$(git rev-parse --show-toplevel 2>/dev/null) && [[ -n "$repo_root" 
   if [[ -d "$repo_root/openspec" ]]; then
     has_openspec_dir="true"
   fi
+  # codex and agy both read .agents/skills
   codex_skill_tracked=$(bool quiet git -C "$repo_root" ls-files --error-unmatch .agents/skills/openspec-apply-change/SKILL.md)
   # omp discovers .omp/skills, .agents/skills and .claude/skills
   for d in .omp .agents .claude; do
@@ -187,6 +209,51 @@ j_v_herdr=$(json_str "$VERIFIED_HERDR")
 j_v_codex=$(json_str "$VERIFIED_CODEX")
 
 # printf (a builtin) rather than cat: the report must still print on a minimal PATH
+if [[ "$executor" == "agy" ]]; then
+printf '%s\n' "{
+  \"executor\": \"agy\",
+  \"tools\": {
+    \"openspec\": $t_openspec,
+    \"herdr\": $t_herdr,
+    \"agy\": $t_agy,
+    \"git\": $t_git,
+    \"jq\": $t_jq,
+    \"python3\": $t_python3,
+    \"gh\": $t_gh,
+    \"glab\": $t_glab
+  },
+  \"required_tools\": [\"openspec\", \"herdr\", \"agy\", \"git\", \"jq\", \"python3\"],
+  \"optional_tools\": [\"gh\", \"glab\"],
+  \"logins\": {
+    \"agy_signed_in\": $agy_signed_in,
+    \"agy_model\": $(json_str "$agy_model"),
+    \"gh_authenticated\": $gh_authenticated
+  },
+  \"env\": {
+    \"in_herdr_pane\": $in_herdr_pane,
+    \"herdr_pane_id\": $j_pane,
+    \"sandbox_platform\": $(json_str "${OSTYPE:-unknown}"),
+    \"sandbox_platform_supported\": $agy_platform_ok,
+    \"herdr_antigravity_integration\": $agy_herdr_integration
+  },
+  \"repo\": {
+    \"is_git_repo\": $is_git_repo,
+    \"is_main_checkout\": $is_main_checkout,
+    \"root\": $j_root,
+    \"current_branch\": $j_branch,
+    \"has_origin\": $has_origin,
+    \"has_openspec_dir\": $has_openspec_dir,
+    \"agy_apply_skill_tracked\": $codex_skill_tracked
+  },
+  \"verified_against\": {
+    \"openspec\": $j_v_openspec,
+    \"herdr\": $j_v_herdr,
+    \"agy\": $(json_str "$VERIFIED_AGY")
+  }
+}"
+exit 0
+fi
+
 if [[ "$executor" == "codex" ]]; then
 printf '%s\n' "{
   \"executor\": \"codex\",
