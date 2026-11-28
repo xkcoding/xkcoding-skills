@@ -88,6 +88,15 @@
 - `dispatch/omp/scripts/lane-guard/` — 扩展（`index.ts`）与钉死的 `@anthropic-ai/sandbox-runtime` 依赖（`package-lock.json` 随仓库，`node_modules/` 由 setup 征得同意后 `npm ci`）
 - `dispatch/omp/references/` — `setup.md`、`known-behaviors.md`（带日期与版本的 herdr / omp / lane-guard 行为）
 
+### dispatch:agy（MVP）
+
+`/dispatch:agy`：与 `dispatch:codex` 同一套流程，执行者换成 agy（Google Antigravity CLI；模型与账号用 agy 自己的配置，Gemini 额度与 codex、omp 各自独立）。形状像 codex 而不像 omp：边界全靠 agy 自己的机制，不需要 lane-guard。lane 以 `--mode auto --settings <会话级 settings>` 启动——打开 agy 的 terminal sandbox、只把 lane 的 worktree 设为本次会话的受信任目录（无 trust 弹层、不写用户配置）、`deny write_file(<主 checkout>)`；`launch` 先让 agy 用不起 turn 的 `-p /config`、`-p /permissions` 把它读回来，规则没生效（agy 对写错结构的规则静默忽略）或用户的 allow 规则覆盖主 checkout 就拒绝启动。goal 经 `/goal` 下达。**只有 Auto 一种姿态**：agy 的沙箱打不开 `.git`，lane 的每条 git 都在沙箱外、由审查 agent 放行（实测也放行了 push，靠 `lane_pushed_itself` 兜底），所以 `--strict` 与 yolo 都拒绝。agy 没有可读的 goal 状态，巡检不出现 `goal_*`；界面摘要不可信，验收只看文件系统。lane 改了 `.agents/`（`skills/`、`workflows/` 除外）或 `.gemini/` 后 `launch` 拒绝再启动。仅 macOS / Linux（只在 macOS 实测过）。
+
+**结构**（单个自包含 skill）：
+- `dispatch/agy/SKILL.md` — 与 codex 的 SKILL.md 同构，执行者相关处按 agy 写
+- `dispatch/agy/scripts/lane.py`、`doctor.sh` — 与 `dispatch/codex/scripts/` 下的**逐字节相同**
+- `dispatch/agy/references/` — `setup.md`、`known-behaviors.md`（带日期与版本的 herdr / agy / openspec 行为）
+
 **写 skill 的品味标杆**：本机的 web-access 与 baoyu-skills——确定性的活进脚本、目录自包含、原则先行且精简、skill 文本里不出现开发过程的编号。
 
 ## 开发规范
@@ -96,7 +105,7 @@
 - 知识文档放 `references/`，可执行脚本放 `scripts/`，评测用例放 `evals/evals.json`（可选）
 - marketplace 注册在 `.claude-plugin/marketplace.json`
 - 中文注释和文档，代码标识符保持英文
-- dispatch 的引擎（`lane.py`、`doctor.sh`）只改 `dispatch/codex/scripts/`，改完运行 `dispatch/sync-engine.sh`；提交前 `dispatch/sync-engine.sh --check` 必须通过
+- dispatch 的引擎（`lane.py`、`doctor.sh`）只改 `dispatch/codex/scripts/`，改完运行 `dispatch/sync-engine.sh`（同步到 `omp/scripts/` 与 `agy/scripts/`）；提交前 `dispatch/sync-engine.sh --check` 必须通过
 
 ## OpenSpec 使用
 

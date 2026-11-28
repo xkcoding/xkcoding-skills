@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **dispatch:agy**（新 Skill，`dispatch` 插件）：`/dispatch:agy` 把已 propose 的 OpenSpec change 派发给 agy（Google Antigravity CLI），流程与 `/dispatch:codex` 相同（派发 → 巡检 → 亲手验收 → `verify.md` → push → draft 评审请求）
+  - lane 以 `agy --mode auto --settings <会话级 settings>` 启动：打开 agy 的 terminal sandbox、只信任 lane 的 worktree（无 trust 弹层）、`deny write_file(<主 checkout>)`，不写用户的 agy 配置；`launch` 先用不起 turn 的 `-p /config`、`-p /permissions` 回读，规则没生效或用户的 allow 规则覆盖主 checkout 就拒绝启动
+  - goal 经 `/goal` 下达，skill 按名字点出；agy 没有可读的 goal 状态，巡检不出现 `goal_*`，`prompt --resume` 对 agy lane 拒绝
+  - 只有 Auto 一种姿态：lane 的 git 在沙箱外由审查 agent 逐条放行（沙箱打不开 `.git`），`--strict` 与 yolo 都拒绝；审查 agent 放行过 push，发布前的 `lane_pushed_itself` 检查兜底
+  - lane 改了 `.agents/`（`skills/`、`workflows/` 除外）或 `.gemini/` 后 `launch` 拒绝再启动，人审过后带 `--reviewed-config`
+  - `doctor.sh --executor agy`：agy 版本、登录与模型（临时空目录里的 `-p /usage`、`-p /model`）、herdr 的 `antigravity-cli` 集成、`.agents/skills/` 里已提交的 apply skill、平台
+  - 引擎：`project_config` 支持例外、`system_tmp` 只对 lane-guard 计算、`plan` 新增 `--strict` 以便提前拒绝；codex、omp 行为不变；`sync-engine.sh` 同步到 `agy/scripts/`
+
 - **dispatch:omp**（新 Skill，`dispatch` 插件）：`/dispatch:omp` 把已 propose 的 OpenSpec change 派发给 omp（oh-my-pi），流程与 `/dispatch:codex` 相同
   - goal 随启动参数 `--goal` 下达，omp 一启动就开工；goal 状态从 omp 的 session 读（新增 `goal_dropped` 判定，与暂停一样只上报不恢复）；omp 没有配置锁，多条 lane 不用错开
   - lane 的边界：lane-guard（从 pi 版迁来，omp 经 pi 兼容层加载）的 OS 沙箱与写入守卫照旧；`read` 只收普通路径，网址、omp 的内部 URI（含 `skill://`，goal 改为直接写 apply skill 的路径）与无 `//` 的 scheme 一律拦下，`;` / `,` 列表逐个检查（omp 的 `read` 本来能在沙箱外联网、会修复 `https:/` 并拆开列表），`README.md:1-20` 这类行号选择照常可用；任何 `协议://` 写入也拦，`xd://` 设备与 MCP 工具因此调用不到；工具白名单 `read,bash,edit,write,goal` 加 `--no-pty --no-lsp`；`--approval-mode yolo` 只关掉 omp 自己的问人环节

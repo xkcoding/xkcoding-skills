@@ -1,7 +1,7 @@
 # dispatch-lane-launch Specification
 
 ## Purpose
-Turns an already-proposed OpenSpec change into a running lane: an isolated git worktree on its own branch, with a codex agent applying that change through the standard OpenSpec apply workflow.
+Turns an already-proposed OpenSpec change into a running lane: an isolated git worktree on its own branch, with an agent of the selected executor applying that change through the standard OpenSpec apply workflow.
 
 ## Requirements
 

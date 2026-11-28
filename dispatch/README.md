@@ -1,10 +1,10 @@
 # dispatch
 
-把 OpenSpec change 交给外部 coding agent，在隔离的 git worktree 里执行。目前有两个执行者：codex（`/dispatch:codex`）与 omp，即 oh-my-pi（`/dispatch:omp`）。
+把 OpenSpec change 交给外部 coding agent，在隔离的 git worktree 里执行。目前有三个执行者：codex（`/dispatch:codex`）、omp，即 oh-my-pi（`/dispatch:omp`），以及 agy，即 Google Antigravity CLI（`/dispatch:agy`）。
 
 ```
-/opsx:propose  →  你 review 计划  →  /dispatch:codex|omp <change> [<change> …]
-                                          每个 change 一条 lane：worktree + 分支 + codex 或 omp
+/opsx:propose  →  你 review 计划  →  /dispatch:codex|omp|agy <change> [<change> …]
+                                          每个 change 一条 lane：worktree + 分支 + codex、omp 或 agy
                                           lane 里跑的是标准的 OpenSpec apply
                                           ↓
                           Claude 巡检 → 亲手重跑验收 → verify.md → push → draft 评审请求（PR / MR）
@@ -12,11 +12,11 @@
                           你 review  →  你 merge  →  你 /opsx:archive
 ```
 
-`/opsx:apply` = Claude 在这里做；`/dispatch:codex` = 派给 codex 做；`/dispatch:omp` = 派给 omp 做（模型用 omp 自己的配置，可以是 GLM 等第三方模型）。同一个仓库里每个 change 各选各的。
+`/opsx:apply` = Claude 在这里做；`/dispatch:codex` = 派给 codex 做；`/dispatch:omp` = 派给 omp 做（模型用 omp 自己的配置，可以是 GLM 等第三方模型）；`/dispatch:agy` = 派给 agy 做（模型是你 Google 账号下 agy 里选的 Gemini，额度与另外两个各自独立）。同一个仓库里每个 change 各选各的。
 
-## 两个入口，一份引擎
+## 三个入口，一份引擎
 
-两种执行者的 lane 共用同一个 `<repo>.lanes/` 目录和 `change/` 分支前缀，所以**任一入口的 `status` 都管仓库里全部 lane**，并按每条 lane 自己的执行者判断（执行者先看 herdr 报告的 agent 类型，没有 agent 再看本机记录，都没有就标为 unknown、不去碰它）。`lane.py` 与 `doctor.sh` 在 `codex/scripts/` 和 `omp/scripts/` 里各有一份、逐字节相同：skill 目录必须自包含，又不能让两个入口对同一条 lane 判断不一。改引擎只改 `codex/scripts/`，然后运行 `dispatch/sync-engine.sh`；`dispatch/sync-engine.sh --check` 不一致时非零退出。执行者相关的部分都在 `lane.py` 的 `EXECUTORS` 表里。
+三种执行者的 lane 共用同一个 `<repo>.lanes/` 目录和 `change/` 分支前缀，所以**任一入口的 `status` 都管仓库里全部 lane**，并按每条 lane 自己的执行者判断（执行者先看 herdr 报告的 agent 类型，没有 agent 再看本机记录，都没有就标为 unknown、不去碰它）。`lane.py` 与 `doctor.sh` 在 `codex/scripts/`、`omp/scripts/`、`agy/scripts/` 里各有一份、逐字节相同：skill 目录必须自包含，又不能让几个入口对同一条 lane 判断不一。改引擎只改 `codex/scripts/`，然后运行 `dispatch/sync-engine.sh`；`dispatch/sync-engine.sh --check` 不一致时非零退出。执行者相关的部分都在 `lane.py` 的 `EXECUTORS` 表里。
 
 ## 为什么不直接用 herdr-dispatch
 
@@ -29,7 +29,7 @@
 /plugin install dispatch@xkcoding-skills
 ```
 
-然后在目标仓库里执行 `/dispatch:codex setup` 或 `/dispatch:omp setup`：它逐项检测依赖，缺的工具会展示准确的安装命令并逐项征得同意后才装；登录、进入 herdr pane、初始化 OpenSpec 这几件事只告诉你该运行什么，不替你做。
+然后在目标仓库里执行 `/dispatch:codex setup`、`/dispatch:omp setup` 或 `/dispatch:agy setup`：它逐项检测依赖，缺的工具会展示准确的安装命令并逐项征得同意后才装；登录、进入 herdr pane、初始化 OpenSpec 这几件事只告诉你该运行什么，不替你做。
 
 ## 前置条件
 
@@ -38,8 +38,9 @@
 | [herdr](https://herdr.dev)，且 Claude Code 跑在 herdr pane 里 | lane 的 worktree、workspace、pane 都由它创建 |
 | codex CLI，已登录（`dispatch:codex`） | 执行者 |
 | omp（跑在 bun 上），默认模型有可用凭据，herdr 的 omp 集成已装；npm、ripgrep；macOS 或 Linux（Linux 另需 bubblewrap、socat）（`dispatch:omp`） | 执行者，及其沙箱（lane-guard 的 sandbox-runtime 依赖由 setup 征得同意后装进 skill 目录） |
+| agy（Antigravity CLI），已用 Google 账号登录，herdr 的 `antigravity-cli` 集成已装；macOS 或 Linux（`dispatch:agy`） | 执行者；lane 的边界靠 agy 自己的 terminal sandbox |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI | 进度与状态的唯一来源 |
-| 目标仓库已执行 `openspec init --tools codex`（或 `--tools oh-my-pi`），且 `.agents/skills/`（或 `.omp/skills/`）**已提交** | lane 里的 agent 靠它跑 OpenSpec apply；lane 从 git 拉出，没提交的文件它看不到。omp 认 `.omp`、`.agents`、`.claude` 三处 |
+| 目标仓库已执行 `openspec init --tools codex`（或 `--tools oh-my-pi`、`--tools antigravity`），且 `.agents/skills/`（或 `.omp/skills/`）**已提交** | lane 里的 agent 靠它跑 OpenSpec apply；lane 从 git 拉出，没提交的文件它看不到。omp 认 `.omp`、`.agents`、`.claude` 三处；codex 与 agy 都认 `.agents` |
 | `git`、`jq`、`python3` | 脚本运行时 |
 | `gh` 或 `glab`，已登录（可选，视托管平台而定） | 只用于开评审请求。仓库在内部平台时两个都不需要，见下面「评审请求不绑定 GitHub」 |
 
@@ -48,14 +49,15 @@
 ```
 /dispatch:codex add-owner-filter fix-ws-timeout      # 派发两个 change 给 codex，并行
 /dispatch:omp add-export-csv                          # 派发给 omp
+/dispatch:agy add-audit-log                           # 派发给 agy
 /dispatch:codex                                       # 列出可派发的 change 让你选
-/dispatch:codex status                                # 巡检一次（codex 和 omp 的 lane 都在内）；会话结束后回来用它恢复监督
+/dispatch:codex status                                # 巡检一次（codex、omp、agy 的 lane 都在内）；会话结束后回来用它恢复监督
 /dispatch:codex setup                                 # 环境检测与引导
 ```
 
 | Flag | 含义 | 默认 |
 |---|---|---|
-| `--strict` | 越出沙箱的操作停下来等你批准 | 关 |
+| `--strict` | 越出沙箱的操作停下来等你批准（agy 不提供，见下） | 关 |
 | `--ready` | 评审请求开成 ready for review | 关（开 draft） |
 | `--no-pr` | 只 push，不开评审请求 | 关 |
 | `--no-loop` | 不武装每 5 分钟一次的定时巡检 | 关 |
@@ -87,6 +89,18 @@ omp 进程本身在沙箱之外，它启动时拉起的 MCP server、加载的�
 **沙箱关不掉。** 默认姿态已经不需要人盯着批准，没有理由再把沙箱或守卫也关掉。
 
 codex 这边需要知道的一点：它的自动审查拦的是破坏性操作和数据外泄，它**不会**拦住 lane push 自己的 feature 分支（实测如此）。"lane 不 push"靠 goal 文本里的明确约束，加上发布前检查 origin 上是否已经出现这条分支；出现了会标为 `lane_pushed_itself` 交给你裁决。
+
+agy 只有一种姿态，`--strict` 传了就拒绝：
+
+| 姿态 | agy 参数 | 越出沙箱的操作 |
+|---|---|---|
+| 唯一 | `--mode auto --settings <只对本次会话生效的 settings>` | 由 agy Auto 模式的审查 agent 逐条判定，不等你 |
+
+那份 settings 打开 agy 的 terminal sandbox、只把 lane 的 worktree 设为本次会话的受信任目录（没有 trust 弹层）、`deny write_file(<主 checkout>)`，不写进你的 agy 配置；`launch` 先让 agy 把它读回来，规则没生效就不启动（agy 对写错结构的规则不报错、直接忽略）。沙箱里的命令写不了 lane 以外的任何地方，也读不到 `~/.config` 等凭据位置。
+
+不提供 `--strict` 的原因：agy 的沙箱把 `.git` 当受保护路径，linked worktree 在沙箱里连 `git status` 都跑不了，`--add-dir` 也打不开，所以 lane 的**每条 git 命令都在沙箱外执行**，由审查 agent 放行。严格姿态等于每个 commit 都停下来等你。代价与 codex 相同、而且更直接：审查 agent 实测放行了 lane push 自己的分支（发布前的 `lane_pushed_itself` 检查兜底）；被放行的命令不受沙箱约束，理论上也能动主 checkout，`deny write_file` 只管 agy 的编辑工具。要每一步都由人批准的 change，用 `/dispatch:codex --strict` 或 `/dispatch:omp --strict`。yolo（`--dangerously-skip-permissions`）同样不提供：它去掉的正是 git 唯一的关卡。
+
+agy 进程本身在沙箱外，信任 lane 之后会加载仓库的 `.agents/`（hooks、plugins、agents、rules 等）与 `.gemini/`。派发不信任的仓库前先看一眼；lane 自己改了这些（`.agents/skills/`、`.agents/workflows/` 除外）时，`launch` 拒绝再启动它，等你审过。
 
 ### 评审请求不绑定 GitHub
 
@@ -125,6 +139,7 @@ lane.py forge --forget                                 # 忘掉
 ~/.claude/dispatch/<repo-id>/bookkeeping.json   反查不出来的几样东西（session id、姿态、续跑次数、已上报的问题、评审请求地址）
 ~/.claude/dispatch/<repo-id>/<change>-review.md  评审请求的正文
 ~/.claude/dispatch/<repo-id>/<change>-policy.json  omp lane 的沙箱与读写策略（launch 时生成）
+~/.claude/dispatch/<repo-id>/<change>-agy-settings.json  agy lane 的会话级 settings（launch 时生成）
 ~/.claude/dispatch/forges.json                   每个 host 用什么开评审请求（你的偏好）
 ```
 
@@ -136,10 +151,11 @@ lane.py forge --forget                                 # 忘掉
 - 官方 apply skill 在"任务不清楚"或"遇到阻塞"时会停下来等人。巡检会先看 lane 是不是在提问，是就把原话交给你，而不是盲目续跑。
 - 新 worktree 里没有未跟踪的文件（`node_modules`、`.env`）。依赖由 lane 自己装；密钥不会被复制过去。
 - 多个 change 改同一个代码文件：合并时按普通 git 冲突处理，最好在 propose 阶段就拆开。多个 change 改同一个 capability spec：按 OpenSpec 官方说法，在 archive 时以 `specs/` 冲突的形式出现。
-- 所有 codex lane 共用一个 codex 账号，所有 omp lane 共用 omp 里同一份模型凭据，限流窗口各自共享。
+- 所有 codex lane 共用一个 codex 账号，所有 omp lane 共用 omp 里同一份模型凭据，所有 agy lane 共用一个 Google 账号的 5 小时与每周额度，限流窗口各自共享。
+- agy lane 的 git 在 agy 的沙箱之外执行，只受审查 agent 约束（见上面的姿态说明）；agy 没有可读的 goal 状态，巡检只看 `tasks.md`、工作树、herdr 状态与 pane；agy 的界面摘要不可信（被拒的写入也显示 `Edited 1 file`），验收只看文件系统。agy 只在 macOS 上实测过，Linux 上沙箱是否会静默降级未知。
 - omp lane 只支持 macOS 与 Linux（没有 OS 沙箱的平台不派发）；沙箱行为目前只在 macOS 上实测过。omp lane 能写你共享的包缓存（包括 Maven 本地仓库、Go 模块缓存、`~/.cargo` 的 registry / git、`~/.cache`）——为了让 lane 装得了依赖，这是有意的取舍。它的代价不只是缓存可能被写坏：lane 可以在缓存里放进代码，等你之后在沙箱外运行 `mvn`、`cargo` 或 pre-commit 时被执行。实测能装（当时测于 pi，同一个 lane-guard）：pip、uv、npm、pnpm、bun、Go、Maven 3.8、Cargo；Gradle、yarn 未测。
 - pi 执行者已退役。旧版派发的 pi lane 显示为 `unknown_executor`，巡检不向它发送任何输入：进到 `<repo>.lanes/<change>/` 原地 `/opsx:apply` 收尾，或移除 worktree 后用 `/dispatch:omp` 重新派发。
-- herdr、codex、omp 的行为会随版本变（omp 迭代尤其快）。各 skill 的 `references/known-behaviors.md` 里每条都标了日期与版本；版本不一致时只提醒一行，不阻塞。
+- herdr、codex、omp、agy 的行为会随版本变（omp、agy 迭代尤其快）。各 skill 的 `references/known-behaviors.md` 里每条都标了日期与版本；版本不一致时只提醒一行，不阻塞。
 - 只支持作为插件安装；定时巡检活在当前 Claude 会话里，会话结束后用 `status` 恢复。
 
 ## 退出方式
@@ -156,17 +172,25 @@ dispatch/
 ├── codex/                  # /dispatch:codex，自包含 skill
 │   ├── SKILL.md
 │   ├── scripts/
-│   │   ├── doctor.sh       # 环境体检 → JSON（--executor codex|omp）
+│   │   ├── doctor.sh       # 环境体检 → JSON（--executor codex|omp|agy）
 │   │   └── lane.py         # plan / create / launch / prompt / list / record-verify / publish / forge / note
 │   └── references/
 │       ├── setup.md
 │       └── known-behaviors.md
-└── omp/                    # /dispatch:omp，自包含 skill
+├── omp/                    # /dispatch:omp，自包含 skill
+│   ├── SKILL.md
+│   ├── scripts/
+│   │   ├── doctor.sh       # 与 codex 的逐字节相同
+│   │   ├── lane.py         # 与 codex 的逐字节相同
+│   │   └── lane-guard/     # omp 经 pi 兼容层加载的扩展：OS 沙箱 + 读写守卫（index.ts、package.json、package-lock.json）
+│   └── references/
+│       ├── setup.md
+│       └── known-behaviors.md
+└── agy/                    # /dispatch:agy，自包含 skill
     ├── SKILL.md
     ├── scripts/
     │   ├── doctor.sh       # 与 codex 的逐字节相同
-    │   ├── lane.py         # 与 codex 的逐字节相同
-    │   └── lane-guard/     # omp 经 pi 兼容层加载的扩展：OS 沙箱 + 读写守卫（index.ts、package.json、package-lock.json）
+    │   └── lane.py         # 与 codex 的逐字节相同
     └── references/
         ├── setup.md
         └── known-behaviors.md
