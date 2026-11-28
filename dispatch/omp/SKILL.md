@@ -13,7 +13,7 @@ metadata:
 
 把已经 propose 好的 OpenSpec change 交给 omp（oh-my-pi）去做：每个 change 一条 lane——一个独立的 git worktree、一个分支、一个 omp——lane 里跑的就是标准的 OpenSpec apply。你是**调度者**：不写一行实现，只负责派发、盯进度、亲手验收、把验证过的分支 push 出去并开评审请求（PR / MR）。
 
-`/opsx:apply` = 我在这里做；`/dispatch:codex` = 派给 codex；`/dispatch:omp` = 派给 omp。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
+`/opsx:apply` = 我在这里做；`/dispatch:codex` = 派给 codex；`/dispatch:omp` = 派给 omp；`/dispatch:agy` = 派给 agy。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
 
 omp 用的模型与凭据是 omp 自己配置的（`~/.omp/agent/`，默认模型是用户在 omp 里设的那个），这里不传、不改、不读凭据。
 
@@ -78,7 +78,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" <子命令> …
 | `create <change> --executor omp` | 建 worktree 与 `change/<change>` 分支；change 还没提交时，把它搬进 worktree 成为该分支的首个 commit。base 分支不会被动 |
 | `launch <change> --executor omp [--strict] [--reviewed-config]` | 写好 lane 的策略文件，在 lane 的 pane 里启动 omp（工具白名单、lane-guard），**goal 随启动参数一起下达**（`goal_sent: true`）；已经下达过 goal 的 lane 重启时不再带 goal。返回 `state`、`model`、`system_tmp`（`/tmp` 是否放行，`closed` 时附原因）、`pane_tail` |
 | `prompt <change> --continue \| --resume \| --correct "<text>"` | 发一条后续 prompt。发之前确认身份、确认 lane 空闲、确认没有弹层；发之后确认文字真的提交了（`submitted`）。omp lane 的 `--goal` / `--plain` 一律拒绝——goal 已在 launch 时下达 |
-| `list [--table]` | 所有 lane（含 codex 的）的总览与 `verdict`。`--table` 每条 lane 一行，给人看 |
+| `list [--table]` | 所有 lane（含 codex、agy 的）的总览与 `verdict`。`--table` 每条 lane 一行，给人看 |
 | `record-verify <change>` | 从 stdin 的 JSON 写 `verify.md`（含执行者版本与模型）并提交到 lane 分支 |
 | `publish <change> --title "<t>" [--body-file F] [--ready] [--no-pr] [--via gh\|glab\|handoff] [--ack-remote]` | 检查越界 push → 显式 refspec push → 能自己开评审请求就开（或复用已有的），否则交出 `handoff` |
 | `forge [--set gh\|glab\|handoff\|none [--tool NAME]] [--forget]` | 这个远端的 host 用什么开评审请求；选择按 host 记住 |
@@ -115,7 +115,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 
 ## 巡检
 
-`list`（给用户看用 `--table`），然后按每条 lane 的 `verdict` 处理。无变化的 lane 不要去读 pane——巡检会跑很多次，省着用上下文。总览里也会出现 codex 的 lane：按同一张表处理，但往 codex lane 发东西、处理它的弹层时，按 `/dispatch:codex` 的规则来。
+`list`（给用户看用 `--table`），然后按每条 lane 的 `verdict` 处理。无变化的 lane 不要去读 pane——巡检会跑很多次，省着用上下文。总览里也会出现 codex 与 agy 的 lane：按同一张表处理，但往它们发东西、处理它们的弹层时，按 `/dispatch:codex`、`/dispatch:agy` 各自的规则来（agy 没有 goal 状态，不会出现 `goal_*` verdict）。
 
 | verdict | 做什么 |
 |---|---|
@@ -129,7 +129,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 | `goal_blocked` / `goal_usage_limited` | 只会出现在 codex lane：前者上报；后者 `prompt --resume`，每次巡检最多一次 |
 | `lane_pushed_itself` | lane 越界了。上报；用户明确接受之后才 `publish --ack-remote` |
 | `no_agent` | 刚 `create` 完还没启动 → `launch`。否则 omp 已退出 → 上报，由用户决定重新 `launch`（goal 已下达过，会改为续跑）还是进 worktree 原地 `/opsx:apply` |
-| `unknown_executor` | lane 里的 agent 不是 codex 或 omp（包括已退役的 pi 留下的 lane），或没有 agent 也没有记录。不碰，上报 |
+| `unknown_executor` | lane 里的 agent 不是 codex、omp 或 agy（包括已退役的 pi 留下的 lane），或没有 agent 也没有记录。不碰，上报 |
 | `ambiguous_agent` | 同一个 worktree 里不止一个 agent。不碰，上报 |
 | `awaiting_user` | 已上报过，一行带过；用户答复后 `note … clear` |
 | `herdr_unreachable` | herdr 连不上（多半是当前会话不在 herdr pane 里）。进度照常报告，但不操纵任何 lane；请用户回到 herdr pane 里再执行 |

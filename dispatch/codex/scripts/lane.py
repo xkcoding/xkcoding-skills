@@ -8,7 +8,8 @@ agent herdr reports in its worktree, else from the bookkeeping.
 Every subcommand prints exactly one JSON object and never raises.
 Exit code: 0 = done, 1 = refused or failed (see "error"), 2 = usage.
 
-  plan [<change> ...] [--executor E]   which changes can be dispatched, and under which names (read-only)
+  plan [<change> ...] [--executor E] [--strict]
+                                which changes can be dispatched, and under which names (read-only)
   create <change> --executor E         worktree + lane branch; an uncommitted change becomes its first commit
   launch <change> --executor E [--strict] [--reviewed-config]
                                 start the executor in the lane's pane; report ready / dialog / exited
@@ -272,6 +273,19 @@ def lane_touched(worktree):
         paths += [ln[3:].split(" -> ")[-1] for ln in git_out(["status", "--porcelain"] + extra,
                                                              worktree).splitlines() if len(ln) > 3]
     return sorted({p.strip('"') for p in paths if p.strip()})
+
+
+def project_config_hits(paths, names, exempt=()):
+    """The paths that are, or lie under, one of `names` but under none of `exempt`; compared case-insensitively
+    (an executor finds .Claude on a case-insensitive disk)."""
+    def under(p, n):
+        return p == n or p.startswith(n + "/")
+    hits = []
+    for path in paths:
+        p = path.lower().rstrip("/")
+        if any(under(p, n.lower()) for n in names) and not any(under(p, e.lower()) for e in exempt):
+            hits.append(path)
+    return hits
 
 
 def read_pane(target):
@@ -618,6 +632,143 @@ def omp_label():
     return version.replace("omp/", "omp ", 1)
 
 
+# ---------- agy (Antigravity CLI) ----------
+
+AGY_RULE = re.compile(r"^\s*─{3,}")                       # the input box borders
+AGY_RESUME = re.compile(r"Resume with -c|agy --conversation=")
+AGY_STATUS = re.compile(r"\? for shortcuts|esc to cancel")  # the line under the input box
+AGY_CHOICE = re.compile(r"↑/↓|enter Select|\(y/n\)|^\s*[›❯>]?\s*\d+\.\s", re.I)
+
+
+def agy_goal_probe(session):
+    """agy keeps a conversation as protobuf blobs; no goal state can be read from it (known-behaviors)."""
+    return {"probe": "unavailable", "reason": "agy does not expose goal state"}
+
+
+def agy_pane_state(text):
+    """ready = input box with the idle hint under it; working = the cancel hint; dialog = a list to choose from
+    where the input box is. Conservative: when unsure, not ready."""
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    status_at = max([i for i, ln in enumerate(lines) if AGY_STATUS.search(ln)] or [-1])
+    resume_at = max([i for i, ln in enumerate(lines) if AGY_RESUME.search(ln)] or [-1])
+    # agy leaves its last frame above the resume hint when it exits (known-behaviors).
+    if resume_at > status_at:
+        return "exited"
+    if status_at < 0:
+        return "unknown"
+    rules = [i for i, ln in enumerate(lines[:status_at]) if AGY_RULE.match(ln)]
+    if len(rules) < 2:
+        return "dialog"  # the status line without an input box: something took its place
+    box = lines[rules[-2] + 1:rules[-1]]
+    below = lines[rules[-1] + 1:status_at + 1]
+    if any(AGY_CHOICE.search(ln) for ln in box + below):
+        return "dialog"
+    if "esc to cancel" in lines[status_at]:
+        return "working"
+    if box and box[0].lstrip().startswith(">"):
+        return "ready"
+    return "unknown"
+
+
+def agy_settings_path(root, change):
+    return os.path.join(os.path.dirname(bookkeeping_path(root)), change + "-agy-settings.json")
+
+
+def agy_policy(root, change, worktree, common_git_dir, strict):
+    """Session-only settings for an agy lane: agy's own terminal sandbox on, the lane the only workspace
+    trusted for the session (no trust dialog, nothing written to the user's agy settings), and agy's file tools
+    denied the main checkout. The lane's git runs outside that sandbox, each command cleared by agy's own reviewer
+    (known-behaviors): there is no way to give it the main repository's .git."""
+    path = agy_settings_path(root, change)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    settings = {
+        "enableTerminalSandbox": True,
+        "trustedWorkspaces": [real(worktree)],
+        "permissions": {"deny": ["write_file({})".format(real(root))]},
+    }
+    with open(path, "w") as fh:
+        json.dump(settings, fh, indent=2)
+    return path
+
+
+def agy_readback(command, cwd, settings_file):
+    """What agy reports for a read-only slash command (no turn, no quota); (data, None) or (None, why not)."""
+    argv = ["agy"] + (["--settings", settings_file] if settings_file else []) + ["-p", command, "--output-format", "json"]
+    rc, out, err = run(argv, cwd=cwd, timeout=60)
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return None, (out or err).strip()[-600:] or "agy exited with {}".format(rc)
+    if data.get("status") != "SUCCESS":
+        return None, json.dumps(data, ensure_ascii=False)[-600:]
+    return (data.get("command") or {}).get("data") or {}, None
+
+
+def path_overlaps(a, b):
+    return a == b or a.startswith(b.rstrip(os.sep) + os.sep) or b.startswith(a.rstrip(os.sep) + os.sep)
+
+
+def agy_rule_reaches(target, main):
+    """Whether a write_file(<target>) rule covers the main checkout or something inside it."""
+    if "*" in target:
+        prefix = os.path.expanduser(target.split("*", 1)[0])
+        return prefix in ("", "/") or main.startswith(prefix) or prefix.startswith(main.rstrip(os.sep) + os.sep)
+    return target in ("", "/") or path_overlaps(real(os.path.expanduser(target)), main)
+
+
+def agy_preflight(root, worktree, policy_file):
+    """Read the lane's settings back through agy itself before it starts: a permissions block agy cannot parse is
+    ignored without a word (known-behaviors), and an allow rule of the user's could undo the deny."""
+    lane, main = real(worktree), real(root)
+    config, why = agy_readback("/config", worktree, policy_file)
+    perms, why2 = agy_readback("/permissions", worktree, policy_file) if config is not None else (None, None)
+    if config is None or perms is None:
+        return {"error": "agy could not read the lane's settings back", "readback": why or why2}
+    config = config.get("config") or {}
+    scopes = perms.get("permissions") or []
+    rule = "write_file({})".format(main)
+    problems = []
+    if config.get("enableTerminalSandbox") is not True:
+        problems.append("the terminal sandbox is not enabled")
+    if lane not in [real(p) for p in (config.get("trustedWorkspaces") or []) if isinstance(p, str)]:
+        problems.append("the lane is not a trusted workspace")
+    if not any(rule in (s.get("deny") or []) for s in scopes):
+        problems.append("the rule {} is not in effect".format(rule))
+    for scope in scopes:
+        for allowed in scope.get("allow") or []:
+            m = re.match(r"^\s*write_file\((.*)\)\s*$", allowed)
+            if not m:
+                continue
+            if agy_rule_reaches(m.group(1).strip(), main):
+                problems.append("the {} rule allow {} reaches the main checkout".format(scope.get("scope"), allowed))
+    if not problems:
+        return None
+    return {"error": "agy did not take up the lane's policy: " + "; ".join(problems),
+            "readback": {"config": {k: config.get(k) for k in ("enableTerminalSandbox", "trustedWorkspaces")},
+                         "permissions": scopes}}
+
+
+def agy_launch_flags(strict, common_git_dir, policy_file, goal_text):
+    # Auto mode: edits in the lane and sandboxed commands run; a command that leaves the sandbox runs only once
+    # agy's reviewer clears it. No --add-dir: it does not open the main repository's .git (known-behaviors).
+    return ["--mode", "auto", "--settings", policy_file]
+
+
+def agy_label():
+    version = first_line(["agy", "--version"])
+    return "agy " + version if version else "agy (version unknown)"
+
+
+def agy_model():
+    """The model agy runs with, read without a turn and outside any repository (whose .agents/ agy would load)."""
+    scratch = tempfile.mkdtemp(prefix="dispatch-agy-")
+    try:
+        data, _ = agy_readback("/model", scratch, None)
+    finally:
+        os.rmdir(scratch)
+    return (data or {}).get("id")
+
+
 EXECUTORS = {
     "codex": {
         "skill": "$openspec-apply-change {c}",
@@ -634,10 +785,15 @@ EXECUTORS = {
         "input_box": None,
         "exit_trace": r"codex resume",
         "project_config": (),
+        "project_config_exempt": (),
         "launch_gap": 0,
         "startup_problem": None,
         "policy": None,
+        # Checked after the policy is written and before the agent starts: None, or why the lane must not start.
+        "preflight": None,
         "model": None,
+        "strict": True,
+        "goal_state": True,
     },
     "omp": {
         # A plain path: the lane-guard blocks skill:// (omp resolves it outside the sandbox, through symlinks).
@@ -658,11 +814,46 @@ EXECUTORS = {
         "exit_trace": r"Resume this session with|omp --resume",
         # Read at start-up by omp itself (discovery/): extensions, settings, hooks and MCP servers.
         "project_config": (".omp", ".claude", "mcp.json", ".mcp.json", ".vscode", ".cursor", ".codex", ".gemini"),
+        "project_config_exempt": (),
         # Concurrent omp starts and requests did not collide (known-behaviors O9).
         "launch_gap": 0,
         "startup_problem": None,
         "policy": guard_policy,
+        "preflight": None,
         "model": omp_default_model,
+        "strict": True,
+        "goal_state": True,
+    },
+    "agy": {
+        # agy finds .agents/skills/ and loads a skill named in plain words (known-behaviors).
+        "skill": "the openspec-apply-change skill",
+        "goal_probe": agy_goal_probe,
+        "pane_state": agy_pane_state,
+        "launch_flags": agy_launch_flags,
+        "label": agy_label,
+        # Auto mode is the only posture: every git command leaves the sandbox, so asking a human would stop the
+        # lane at every commit.
+        "default_posture": "auto",
+        "goal_at_launch": False,
+        # herdr reports an agy session only once the first prompt is in (known-behaviors).
+        "session_proves_primed": True,
+        "confirm_submit": False,
+        "status_hides_dialogs": False,
+        "input_box": None,
+        "exit_trace": r"agy --conversation=|Resume with -c",
+        # Hooks, plugins, agents, rules, sidecars and MCP servers that agy loads at start-up outside its sandbox;
+        # skills and workflows are text for the model, and OpenSpec itself lives there.
+        "project_config": (".agents", ".gemini"),
+        "project_config_exempt": (".agents/skills", ".agents/workflows"),
+        "launch_gap": 0,
+        "startup_problem": None,
+        "policy": agy_policy,
+        "preflight": agy_preflight,
+        "model": agy_model,
+        # True, or why the executor has no --strict posture.
+        "strict": "every git command of an agy lane leaves agy's sandbox, so a strict posture would stop the "
+                  "lane for a human at every commit",
+        "goal_state": False,
     },
 }
 
@@ -888,7 +1079,15 @@ def plan_one(root, change, pr_base, has_origin, taken_names, lanes, executor_of=
     return item
 
 
+def refuse_strict(executor, strict):
+    """--strict for an executor that has no such posture is refused before anything is written."""
+    why = EXECUTORS[executor]["strict"] if executor and strict else True
+    if why is not True:
+        fail("--strict is not offered for {}: {}".format(executor, why), executor=executor)
+
+
 def cmd_plan(args):
+    refuse_strict(args.executor, args.strict)
     if not in_main_checkout():
         fail("run this from the main checkout, not from a linked worktree")
     root = main_root()
@@ -1041,6 +1240,7 @@ def stop_agent(name, pane):
 
 
 def cmd_launch(args):
+    refuse_strict(args.executor, args.strict)
     root = main_root()
     ex = EXECUTORS[args.executor]
     lane = find_lane(root, args.change)
@@ -1061,18 +1261,22 @@ def cmd_launch(args):
     common = real(git_out(["rev-parse", "--path-format=absolute", "--git-common-dir"], root))
     posture = "strict" if args.strict else ex["default_posture"]
     policy_file = ex["policy"](root, args.change, lane["worktree"], common, args.strict) if ex["policy"] else None
-    tmp_reason = system_tmp(root, lane["worktree"], common)[1] if ex["policy"] else None
+    # /tmp is a lane-guard question; an executor with a sandbox of its own decides it itself.
+    uses_guard = ex["policy"] is guard_policy
+    tmp_reason = system_tmp(root, lane["worktree"], common)[1] if uses_guard else None
     # An executor that takes its goal at start-up gets it on the first launch only; a relaunched lane that
     # already has its goal (or its commits) is continued with a prompt instead.
     # omp loads extensions, settings, MCP servers and hooks from the project's .omp/ and .claude/ in its own,
     # unsandboxed process: a lane that wrote there must not be started again on its own say-so.
     # Compared case-insensitively: omp finds .Claude on a case-insensitive disk.
-    touched = [p for p in lane_touched(lane["worktree"])
-               if any(p.lower().rstrip("/") == n or p.lower().startswith(n + "/") for n in ex["project_config"])]
+    touched = project_config_hits(lane_touched(lane["worktree"]), ex["project_config"], ex["project_config_exempt"])
     if touched and not args.reviewed_config:
         fail("the lane changed configuration that {} loads outside its sandbox when it starts; a human reviews these "
              "files, then launch again with --reviewed-config".format(args.executor), change=args.change,
              files=touched)
+    refusal = ex["preflight"](root, lane["worktree"], policy_file) if ex["preflight"] else None
+    if refusal:
+        fail(refusal.pop("error"), change=args.change, policy_file=policy_file, **refusal)
     goal_text = None
     if ex["goal_at_launch"] and not already_primed(root, args.change, lane["worktree"], ex, None):
         goal_text = GOAL_TEXT.format(c=args.change, skill=ex["skill"].format(
@@ -1133,7 +1337,7 @@ def cmd_launch(args):
           "workspace_id": ws, "posture": posture, "start_result": err or "started", "state": state,
           "startup_problem": problem, "retried": retried, "waited_s": waited, "policy_file": policy_file,
           "model": model, "goal_sent": bool(up and goal_text), "start_retried": start_retried,
-          "system_tmp": None if not ex["policy"] else ("closed" if tmp_reason else "open"),
+          "system_tmp": None if not uses_guard else ("closed" if tmp_reason else "open"),
           "system_tmp_reason": tmp_reason,
           "pane_tail": pane_tail(text)}, 0 if up else 1)
 
@@ -1208,6 +1412,9 @@ def cmd_prompt(args):
         message = ("/goal " + body) if args.goal else body
         waited = wait_gap(root, executor, "goal_epoch")
     elif args.resume:
+        if not ex["goal_state"]:
+            fail("{} reports no goal state, so there is no goal to resume; nothing was sent".format(executor),
+                 change=c)
         message = "/goal resume"
     elif args.correct:
         message = CORRECT_TEXT.format(c=c, detail=args.correct.strip())
@@ -1278,6 +1485,8 @@ def lane_overview(root, lane, agents, book, remote_heads, route):
         goal=(EXECUTORS[executor]["goal_probe"](session) if executor
               else {"probe": "unavailable", "reason": "unknown executor"}),
         book=book.get(c) or {})
+    if executor and not EXECUTORS[executor]["goal_state"]:
+        info.pop("goal")  # an executor without a goal state shows none, rather than an "unavailable" one
     rec = verify_record(wt, c)
     info["verified"] = verification_current(wt, c, rec)
     info["on_origin"] = None if remote_heads is None else lane["branch"] in remote_heads
@@ -1301,7 +1510,7 @@ def lane_overview(root, lane, agents, book, remote_heads, route):
         if EXECUTORS[executor]["pane_state"](read_pane(agent_ref(agent))) == "dialog":
             status = "blocked"
             info["agent"]["status"] = "blocked (dialog in pane)"
-    goal = info["goal"].get("goal_status")
+    goal = (info.get("goal") or {}).get("goal_status")
     done = st.get("state") == "all_done" and info["tree_clean"]
     if agents is None:
         verdict = "herdr_unreachable"
@@ -1557,6 +1766,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd")
     executors = sorted(EXECUTORS)
     p = sub.add_parser("plan"); p.add_argument("changes", nargs="*"); p.add_argument("--no-pr", action="store_true")
+    p.add_argument("--strict", action="store_true")
     p.add_argument("--executor", choices=executors)
     p = sub.add_parser("create"); p.add_argument("change"); p.add_argument("--executor", choices=executors, required=True)
     p = sub.add_parser("launch"); p.add_argument("change"); p.add_argument("--strict", action="store_true")
