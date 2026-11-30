@@ -253,10 +253,10 @@ def apply_status(cwd, change):
         data = json.loads(out)
     except ValueError:
         data = None
-    if not isinstance(data, dict) or not data.get("state"):
+    if rc != 0 or not isinstance(data, dict) or not data.get("state"):
         told = data.get("status") if isinstance(data, dict) else None
         told = [m.get("message") for m in told if isinstance(m, dict)] if isinstance(told, list) else []
-        why = next((m for m in told if isinstance(m, str) and m), None) or err.strip() or (
+        why = next((m.strip() for m in told if isinstance(m, str) and m.strip()), None) or err.strip() or (
             "openspec exited with {}".format(rc) if rc else "openspec printed no apply status")
         return {"error": why.splitlines()[0][:300]}
     return {
@@ -1411,6 +1411,13 @@ def cmd_prompt(args):
     lane = find_lane(root, args.change)
     if not lane:
         fail("no lane for this change", change=args.change)
+    if args.cont:
+        # A lane whose progress cannot be read may well be finished: never nudge it. Read before the pane is, since
+        # this call can take long and the lane may move meanwhile.
+        st = apply_status(lane["worktree"], args.change)
+        if st.get("error"):
+            fail("the lane's progress cannot be read; nothing was sent", change=args.change,
+                 progress_error=st["error"])
     mine = agents_in(herdr_agents(), lane["worktree"])
     if len(mine) != 1:
         fail("expected exactly one agent in this lane, found {}; nothing was sent".format(len(mine)),
@@ -1454,10 +1461,6 @@ def cmd_prompt(args):
     elif args.correct:
         message = CORRECT_TEXT.format(c=c, detail=args.correct.strip())
     else:
-        # A lane whose progress cannot be read may well be finished: never nudge it.
-        st = apply_status(lane["worktree"], c)
-        if st.get("error"):
-            fail("the lane's progress cannot be read; nothing was sent", change=c, progress_error=st["error"])
         message = CONTINUE_TEXT.format(c=c, skill=skill)
 
     rc, data = jrun(["herdr", "agent", "prompt", target, message])
