@@ -42,11 +42,13 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 LANE_BRANCH_PREFIX = "change/"
 AGENT_NAME_MAX = 32
 START_TIMEOUT_MS = 120000
 SETTLE_S = 90
+START_REFUSED = "agent_start_input_failed"  # herdr typed nothing: the pane was not reading a long line yet
 MAX_PUBLISH_ATTEMPTS = 3
 
 # {skill} is how the executor names the OpenSpec apply skill (EXECUTORS[...]["skill"]).
@@ -245,9 +247,18 @@ def lane_pane(root, worktree):
 
 
 def apply_status(cwd, change):
-    rc, data = jrun(["openspec", "instructions", "apply", "--change", change, "--json"], cwd=cwd)
-    if not data or "state" not in data:
-        return None
+    """The change's apply status, or {"error": why} when it could not be read: that says nothing about the work."""
+    rc, out, err = run(["openspec", "instructions", "apply", "--change", change, "--json"], cwd=cwd)
+    try:
+        data = json.loads(out)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not data.get("state"):
+        told = data.get("status") if isinstance(data, dict) else None
+        told = [m.get("message") for m in told if isinstance(m, dict)] if isinstance(told, list) else []
+        why = next((m for m in told if isinstance(m, str) and m), None) or err.strip() or (
+            "openspec exited with {}".format(rc) if rc else "openspec printed no apply status")
+        return {"error": why.splitlines()[0][:300]}
     return {
         "state": data.get("state"),
         "progress": data.get("progress") or {},
@@ -574,11 +585,28 @@ def omp_layout(text):
     return top, bottom, stats, lines
 
 
+def columns(text):
+    """Terminal columns; omp's icons are private-use characters, one column each."""
+    return sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def omp_hint(row, border):
+    """Whether the only row of omp's input box is the placeholder of an empty box: right-aligned against the border,
+    a wide gap after the prompt sign. Told by its place, since the wording varies; typed text follows the sign."""
+    row = row.rstrip()
+    rest = row.lstrip()[1:] if row.lstrip().startswith("❯") else ""
+    gap = len(rest) - len(rest.lstrip(" "))
+    return gap >= 10 and bool(rest.strip()) and abs(columns(border.rstrip()) - columns(row)) <= 2
+
+
 def omp_input_box(text):
     lay = omp_layout(text)
     if not lay:
         return None
-    box = "\n".join(lay[3][lay[0] + 1:lay[1]]).strip()
+    rows = lay[3][lay[0] + 1:lay[1]]
+    if len(rows) == 1 and omp_hint(rows[0], lay[3][lay[1]]):
+        return ""
+    box = "\n".join(rows).strip()
     return box[1:].strip() if box.startswith("❯") else box
 
 
@@ -1048,8 +1076,8 @@ def plan_one(root, change, pr_base, has_origin, taken_names, lanes, executor_of=
             os.path.join(lanes_dir(root), change))
         return item
     st = apply_status(root, change)
-    if not st:
-        item["reason"] = "openspec could not report this change"
+    if st.get("error"):
+        item["reason"] = "openspec could not report this change: " + st["error"]
         return item
     item.update(state=st["state"], remaining=st["progress"].get("remaining"), total=st["progress"].get("total"))
     if st["state"] == "blocked":
@@ -1172,7 +1200,7 @@ def cmd_create(args):
                  change=change, worktree=wt)
         propose_commit = git_out(["rev-parse", "--short", "HEAD"], wt)
 
-    st = apply_status(wt, change) or {}
+    st = apply_status(wt, change)
     book_update(root, change, pr_base=pr_base, created_at=now(), executor=args.executor)
     emit({"ok": True, "change": change, "executor": args.executor, "worktree": wt, "branch": branch, "agent_name": name,
           "base_ref": item["base_ref"], "pr_base": pr_base,
@@ -1181,7 +1209,7 @@ def cmd_create(args):
           "new_workspaces": new_ws,
           "propose_commit": propose_commit,
           "base_head_unchanged": git_out(["rev-parse", pr_base], root) == base_head_before,
-          "state_in_lane": st.get("state")})
+          "state_in_lane": st.get("state"), "progress_error": st.get("error")})
 
 
 # ---------- launch ----------
@@ -1291,6 +1319,9 @@ def cmd_launch(args):
         name = sanitize_agent_name(args.change, taken)
         rc, data = jrun(["herdr", "agent", "start", name, "--kind", args.executor, "--pane", pane,
                          "--timeout", str(START_TIMEOUT_MS), "--"] + flags, timeout=START_TIMEOUT_MS // 1000 + 30)
+        error = (data or {}).get("error") or {}
+        if error.get("code") == START_REFUSED:
+            return name, error, read_pane(pane), "unknown"
         # herdr can report readiness before the TUI is drawn (an extension still being fetched, say).
         deadline = time.time() + SETTLE_S
         while True:
@@ -1300,7 +1331,7 @@ def cmd_launch(args):
             # already listed by herdr, has not drawn yet.
             stale = state == "exited" and agents_in(herdr_agents(), lane["worktree"])
             if (state != "unknown" and not stale) or time.time() > deadline:
-                return name, ((data or {}).get("error") or {}).get("code"), text, state
+                return name, error, text, state
             time.sleep(1)
 
     name, err, text, state = start()
@@ -1309,7 +1340,11 @@ def cmd_launch(args):
     # and may have worked on the goal) is not retried.
     start_retried = None
     shell, fg = pane_foreground(pane)
-    if (state in ("unknown", "exited") and not re.search(ex["exit_trace"], text or "")
+    if err.get("code") == START_REFUSED:
+        time.sleep(5)  # the foreground is the shell already; give it time to reach its prompt
+        name, err, text, state = start()
+        start_retried = "start_refused"
+    elif (state in ("unknown", "exited") and not re.search(ex["exit_trace"], text or "")
             and not agents_in(herdr_agents(), lane["worktree"]) and shell and fg == [shell]):
         run(["herdr", "pane", "send-keys", pane, "ctrl+c"])
         name, err, text, state = start()
@@ -1334,7 +1369,7 @@ def cmd_launch(args):
     if up and goal_text:
         book_update(root, args.change, goal_sent_at=now(), goal_epoch=time.time(), goal_mode="goal")
     emit({"ok": up, "change": args.change, "executor": args.executor, "agent_name": name, "pane_id": pane,
-          "workspace_id": ws, "posture": posture, "start_result": err or "started", "state": state,
+          "workspace_id": ws, "posture": posture, "start_result": err.get("code") or "started", "start_error": err.get("message"), "state": state,
           "startup_problem": problem, "retried": retried, "waited_s": waited, "policy_file": policy_file,
           "model": model, "goal_sent": bool(up and goal_text), "start_retried": start_retried,
           "system_tmp": None if not uses_guard else ("closed" if tmp_reason else "open"),
@@ -1419,6 +1454,10 @@ def cmd_prompt(args):
     elif args.correct:
         message = CORRECT_TEXT.format(c=c, detail=args.correct.strip())
     else:
+        # A lane whose progress cannot be read may well be finished: never nudge it.
+        st = apply_status(lane["worktree"], c)
+        if st.get("error"):
+            fail("the lane's progress cannot be read; nothing was sent", change=c, progress_error=st["error"])
         message = CONTINUE_TEXT.format(c=c, skill=skill)
 
     rc, data = jrun(["herdr", "agent", "prompt", target, message])
@@ -1427,7 +1466,6 @@ def cmd_prompt(args):
         book_update(root, c, goal_sent_at=now(), goal_epoch=time.time(), goal_mode="goal" if args.goal else "plain")
     submitted = confirm_submitted(target, ex, message) if ex["confirm_submit"] else None
     if args.cont:
-        st = apply_status(lane["worktree"], c) or {}
         nudges = book_load(root).get("lanes", {}).get(c, {}).get("nudges", [])
         nudges.append({"at": now(), "head": git_out(["rev-parse", "HEAD"], lane["worktree"]),
                        "complete": (st.get("progress") or {}).get("complete")})
@@ -1474,7 +1512,7 @@ def lane_overview(root, lane, agents, book, remote_heads, route):
     session = (agent or {}).get("agent_session", {}) or {}
     session = session.get("value") or (book.get(c) or {}).get("session")
     executor = lane_executor(agent, book.get(c)) if len(mine) <= 1 else None
-    st = apply_status(wt, c) or {}
+    st = apply_status(wt, c)
     prog = st.get("progress") or {}
     info.update(
         executor=executor, agents_in_lane=len(mine),
@@ -1485,6 +1523,8 @@ def lane_overview(root, lane, agents, book, remote_heads, route):
         goal=(EXECUTORS[executor]["goal_probe"](session) if executor
               else {"probe": "unavailable", "reason": "unknown executor"}),
         book=book.get(c) or {})
+    if st.get("error"):
+        info["progress_error"] = st["error"]
     if executor and not EXECUTORS[executor]["goal_state"]:
         info.pop("goal")  # an executor without a goal state shows none, rather than an "unavailable" one
     rec = verify_record(wt, c)
@@ -1536,6 +1576,8 @@ def lane_overview(root, lane, agents, book, remote_heads, route):
         verdict = "claims_done"
     elif status == "working":
         verdict = "working"
+    elif st.get("error"):
+        verdict = "progress_unreadable"  # neither finished nor unfinished: reported, never nudged
     else:
         verdict = "idle_unfinished"
     if info["book"].get("escalated") and verdict not in ("published", "working", "claims_done"):
@@ -1569,7 +1611,7 @@ def cmd_list(args):
                 label = ("#{} ".format(rv["id"]) if rv.get("id") else "") + ("draft" if rv.get("draft") else rv.get("state") or "")
             print("{:<28} {:<6} {:<20} {:<8} {:>5}  {:>7}  {:<5}  {}".format(
                 r["change"][:28], r["executor"] or "?", r["verdict"], (r["agent"] or {}).get("status") or "-",
-                "{}/{}".format(r["complete"], r["total"]), r["commits"], "clean" if r["tree_clean"] else "dirty",
+                "?/?" if r.get("progress_error") else "{}/{}".format(r["complete"], r["total"]), r["commits"], "clean" if r["tree_clean"] else "dirty",
                 label.strip() or "-"))
         sys.exit(0)
     emit({"ok": True, "repo": root, "herdr_reachable": agents is not None, "lanes": rows,
@@ -1608,7 +1650,9 @@ def cmd_record_verify(args):
     tasks = report.get("tasks") or []
     if not tasks or any(t.get("result") != "pass" for t in tasks):
         fail("verify.md records a PASSED verification; every task must have result 'pass'", change=c)
-    st = apply_status(wt, c) or {}
+    st = apply_status(wt, c)
+    if st.get("error"):
+        fail("the lane's progress cannot be read; nothing was recorded", change=c, progress_error=st["error"])
     if st.get("state") != "all_done":
         fail("tasks remain; nothing to record", change=c, state=st.get("state"))
     if git_out(["status", "--porcelain"], wt):

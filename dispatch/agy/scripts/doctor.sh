@@ -13,11 +13,11 @@
 set -uo pipefail
 
 # Versions the driver documentation was verified against (see verified-facts.md)
-VERIFIED_OPENSPEC="1.13.1"
-VERIFIED_HERDR="0.9.0"
-VERIFIED_CODEX="0.155.0"
-VERIFIED_OMP="18.15.0"
-VERIFIED_AGY="1.5.18"
+VERIFIED_OPENSPEC="1.12.0"
+VERIFIED_HERDR="0.9.5"
+VERIFIED_CODEX="0.172.0"
+VERIFIED_OMP="18.16.0"
+VERIFIED_AGY="1.5.20"
 SANDBOX_RUNTIME="0.0.26"   # pinned in lane-guard/package.json
 
 executor="codex"
@@ -93,6 +93,22 @@ probe_sandbox_runtime() {
   fi
 }
 
+# State of one herdr integration: current | outdated | missing | unknown (herdr's answer was not understood).
+# herdr judges "outdated" by the installed command; an outdated integration still reports.
+herdr_integration() {
+  local line
+  while IFS= read -r line; do
+    if [[ "$line" =~ ^[[:space:]]*"$1":[[:space:]]*(current|outdated|not\ installed) ]]; then
+      case "${BASH_REMATCH[1]}" in
+        "not installed") printf 'missing' ;;
+        *) printf '%s' "${BASH_REMATCH[1]}" ;;
+      esac
+      return
+    fi
+  done <<< "$(herdr integration status 2>/dev/null)"
+  printf 'unknown'
+}
+
 # --- Tools (required: openspec herdr git jq python3 + the executor's own; optional: gh, glab) ---
 # gh / glab only matter for opening the review request; pushing a verified lane needs neither.
 
@@ -122,10 +138,7 @@ elif [[ "$executor" == "agy" ]]; then
     agy_model=$(cd "$scratch" && agy -p /model --output-format json 2>/dev/null | jq -r '.command.data.id // empty' 2>/dev/null)
     rmdir "$scratch" 2>/dev/null
   fi
-  agy_herdr_integration="false"
-  if [[ "$(herdr integration status 2>/dev/null)" =~ (^|$'\n')[[:space:]]*antigravity-cli:[[:space:]]*current ]]; then
-    agy_herdr_integration="true"
-  fi
+  agy_herdr_integration=$(herdr_integration antigravity-cli)
   # agy lanes rely on agy's own terminal sandbox, which runs on macOS and Linux
   agy_platform_ok="false"
   if [[ "${OSTYPE:-}" == darwin* || "${OSTYPE:-}" == linux* ]]; then
@@ -151,10 +164,7 @@ else
       omp_model_ready=$(bool quiet sh -c 'omp models --json 2>/dev/null | jq -e --arg m "$1" '"'"'any(.models[]; "\(.provider)/\(.id)" == $m)'"'"'' _ "$omp_model")
     fi
   fi
-  omp_herdr_integration="false"
-  if [[ "$(herdr integration status 2>/dev/null)" =~ (^|$'\n')[[:space:]]*omp:[[:space:]]*current ]]; then
-    omp_herdr_integration="true"
-  fi
+  omp_herdr_integration=$(herdr_integration omp)
 fi
 
 # --- herdr pane ---
@@ -163,6 +173,9 @@ in_herdr_pane="false"
 if [[ "${HERDR_ENV:-}" == "1" && -n "${HERDR_PANE_ID:-}" ]] && quiet herdr agent list; then
   in_herdr_pane="true"
 fi
+
+# The server keeps running its old version after the command is updated; lanes live in the server.
+herdr_server_version=$(herdr status server --json 2>/dev/null | jq -r 'select(.running == true) | .version // empty' 2>/dev/null)
 
 # --- Repository ---
 
@@ -204,6 +217,7 @@ fi
 j_pane=$(json_str "${HERDR_PANE_ID:-}")
 j_root=$(json_str "$repo_root")
 j_branch=$(json_str "$current_branch")
+j_server=$(json_str "$herdr_server_version")
 j_v_openspec=$(json_str "$VERIFIED_OPENSPEC")
 j_v_herdr=$(json_str "$VERIFIED_HERDR")
 j_v_codex=$(json_str "$VERIFIED_CODEX")
@@ -232,9 +246,10 @@ printf '%s\n' "{
   \"env\": {
     \"in_herdr_pane\": $in_herdr_pane,
     \"herdr_pane_id\": $j_pane,
+    \"herdr_server_version\": $j_server,
     \"sandbox_platform\": $(json_str "${OSTYPE:-unknown}"),
     \"sandbox_platform_supported\": $agy_platform_ok,
-    \"herdr_antigravity_integration\": $agy_herdr_integration
+    \"herdr_antigravity_integration\": $(json_str "$agy_herdr_integration")
   },
   \"repo\": {
     \"is_git_repo\": $is_git_repo,
@@ -275,7 +290,8 @@ printf '%s\n' "{
   },
   \"env\": {
     \"in_herdr_pane\": $in_herdr_pane,
-    \"herdr_pane_id\": $j_pane
+    \"herdr_pane_id\": $j_pane,
+    \"herdr_server_version\": $j_server
   },
   \"repo\": {
     \"is_git_repo\": $is_git_repo,
@@ -328,8 +344,9 @@ printf '%s\n' "{
   \"env\": {
     \"in_herdr_pane\": $in_herdr_pane,
     \"herdr_pane_id\": $j_pane,
+    \"herdr_server_version\": $j_server,
     \"sandbox_platform\": $(json_str "${OSTYPE:-unknown}"),
-    \"herdr_omp_integration\": $omp_herdr_integration
+    \"herdr_omp_integration\": $(json_str "$omp_herdr_integration")
   },
   \"repo\": {
     \"is_git_repo\": $is_git_repo,
