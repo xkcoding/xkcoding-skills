@@ -21,7 +21,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 PEERS = ("codex", "agy", "omp")
-VERIFIED = {"acpx": "0.23.0", "codex-plugin-cc": "1.0.4", "agy": "1.5.18", "omp": "18.16.0"}
+VERIFIED = {"acpx": "0.23.0", "codex-plugin-cc": "1.0.4", "agy": "1.5.20", "omp": "18.16.0"}
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 CACHE = os.path.expanduser("~/.cache/peer")
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif")
@@ -50,7 +50,12 @@ def run(argv, cwd=None, timeout=60):
             os.killpg(proc.pid, signal.SIGKILL)
         except OSError:
             pass
-        out, err = proc.communicate()
+        try:
+            out, _ = proc.communicate(timeout=10)
+        except subprocess.TimeoutExpired as e:  # a descendant outside the group still holds the pipes
+            out = e.output or b""
+            proc.stdout.close()
+            proc.stderr.close()
         return None, out.decode("utf-8", "replace"), "timed out after {}s".format(timeout)
     return proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
 
@@ -168,10 +173,12 @@ def sandbox_check(profile, protected):
         return "sandbox-exec cannot apply the profile: {}".format(err.strip()[:200])
     for p in protected:
         probe = os.path.join(p, ".peer-sandbox-probe-" + uuid.uuid4().hex)
-        run([SANDBOX_EXEC, "-f", profile, "/usr/bin/touch", probe], timeout=20)
+        code, _, err = run([SANDBOX_EXEC, "-f", profile, "/usr/bin/touch", probe], timeout=20)
         if os.path.lexists(probe):
             os.unlink(probe)
             return "the sandbox did not deny a write to {}".format(p)
+        if code is None:  # no file is no proof when the probe never ran
+            return "could not verify that writes to {} are denied: {}".format(p, err.strip()[:200])
     return None
 
 
@@ -213,8 +220,8 @@ def call_codex(cwd, brief, resume):
 
 
 def parse_acp(out):
-    """Agent text, with a break wherever a tool call separated two messages, and the ACP session id."""
-    parts, broke, sid = [], False, None
+    """Agent text, with a break wherever a tool call separated two messages, the ACP session id, why it stopped."""
+    parts, broke, sid, stop = [], False, None, None
     for line in out.splitlines():
         try:
             d = json.loads(line)
@@ -225,6 +232,7 @@ def parse_acp(out):
         params = d.get("params") if isinstance(d.get("params"), dict) else {}
         result = d.get("result") if isinstance(d.get("result"), dict) else {}
         sid = params.get("sessionId") or result.get("sessionId") or sid
+        stop = result.get("stopReason") or stop
         update = params.get("update") if isinstance(params.get("update"), dict) else {}
         kind = update.get("sessionUpdate")
         if kind == "agent_message_chunk":
@@ -236,7 +244,7 @@ def parse_acp(out):
             broke = broke and not text
         elif kind == "tool_call":
             broke = True
-    return "".join(parts).strip(), sid
+    return "".join(parts).strip(), sid, stop
 
 
 def call_acp(peer, cwd, brief, session, profile):
@@ -252,8 +260,11 @@ def call_acp(peer, cwd, brief, session, profile):
     else:
         argv = base + ["exec", "-f", brief]
     code, out, err = run(argv, cwd=cwd, timeout=TIMEOUT)
-    text, sid = parse_acp(out)
-    return {"exit": code, "text": text, "session_id": sid, "stderr": tail(err or ("" if text else out))}
+    text, sid, stop = parse_acp(out)
+    result = {"exit": code, "text": text, "session_id": sid, "stderr": tail(err or ("" if text else out))}
+    if stop and stop != "end_turn":
+        result["stopped"] = stop
+    return result
 
 
 def prepare_sandbox(peers, protected):
@@ -278,9 +289,12 @@ def call(peer, cwd, brief, session, sandbox):
     except Exception as e:  # one peer's failure must not lose the others' answers
         result = {"ok": False, "error": "{}: {}".format(type(e).__name__, e)}
     if "ok" not in result:
-        result["ok"] = result["exit"] == 0 and bool(result["text"])
+        result["ok"] = result["exit"] == 0 and bool(result["text"]) and "stopped" not in result
         if not result["ok"]:
-            result["error"] = "returned no text" if result["exit"] == 0 else "failed (exit {})".format(result["exit"])
+            result["error"] = (result["stderr"] if result["exit"] is None
+                               else "failed (exit {})".format(result["exit"]) if result["exit"]
+                               else "stopped early ({})".format(result["stopped"]) if "stopped" in result
+                               else "returned no text")
     if result["ok"]:
         result.pop("stderr", None)
     result.update(peer=peer, seconds=round(time.time() - start))
@@ -385,8 +399,11 @@ def cmd_draw(a):
     before, since = snapshot(root), time.time()
     r = call(a.peer, scratch, brief, session if a.peer == "agy" or follow_up else None, sandbox)
     if r["ok"]:
-        with open(marker, "w") as fh:
-            fh.write(r.get("session_id") or "")
+        try:
+            with open(marker, "w") as fh:
+                fh.write(r.get("session_id") or "")
+        except OSError:
+            pass  # only the follow-up is lost, not the image already made
     images = new_images([d for d in (scratch, image_dir(a.peer, r.get("session_id"))) if d], since)
     out = {"ok": r["ok"], "session": session, "follow_up": follow_up, "scratch": scratch, "images": [], "answer": r}
     out.update(compare(root, before))
@@ -398,6 +415,8 @@ def cmd_draw(a):
             out["ignored_paths"] = stray
     else:
         out["error"] = r["error"]
+        if images:
+            out["unfinished_images"] = images
     if out["ok"]:
         out["images"] = images
     return out
@@ -423,13 +442,16 @@ def noted(name, version):
 
 
 def open_artifact():
-    found = []
-    try:
-        with open(os.path.join(config_dir(), "plugins", "installed_plugins.json")) as fh:
-            plugins = json.load(fh).get("plugins") or {}
-        found += [k for k in plugins if k.split("@")[0] == "open-artifact"]
-    except (OSError, ValueError, AttributeError):
-        pass
+    def read(*parts):
+        try:
+            with open(os.path.join(config_dir(), *parts)) as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+    plugins = read("plugins", "installed_plugins.json").get("plugins") or {}
+    enabled = read("settings.json").get("enabledPlugins") or {}
+    found = [k for k in plugins if k.split("@")[0] == "open-artifact" and enabled.get(k, True)]
     for n in ("open-artifact", "baoyu-design"):
         if os.path.isfile(os.path.join(config_dir(), "skills", n, "SKILL.md")):
             found.append("skill " + n)
