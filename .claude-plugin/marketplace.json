@@ -58,6 +58,15 @@
       "skills": [
         "./autoresearch"
       ]
+    },
+    {
+      "name": "peer",
+      "description": "Ask codex, agy or omp for an opinion or an image while Claude keeps writing the deliverable — the peers can read the repository but cannot write it",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./peer"
+      ]
     }
   ]
 }

@@ -97,6 +97,15 @@
 - `dispatch/agy/scripts/lane.py`、`doctor.sh` — 与 `dispatch/codex/scripts/` 下的**逐字节相同**
 - `dispatch/agy/references/` — `setup.md`、`known-behaviors.md`（带日期与版本的 herdr / agy / openspec 行为）
 
+### peer（MVP）
+
+`/peer`：非严肃场景（方案评审、方案讨论、博客评审、文档配图）里让 Claude 去问 codex / agy / omp，拿回意见或图片；产物永远由 Claude 写，不走 OpenSpec、worktree、评审请求，与 dispatch 互不引用。codex 走 codex-plugin-cc 的 `task`（只读沙箱），agy 与 omp 走 acpx（`agy acp` / `omp acp`），整个 agent 进程用 macOS 的 `sandbox-exec` 包住、写不进目标仓库；`--no-fs --no-terminal` 不能去掉（否则 acpx 在沙箱外代写）。调用前后的仓库变化只报告，不删除不还原。架构图由 Claude 自己用 open-artifact 画，封面与概念插图交给 codex，agy 备选。沙箱只保护目标仓库，防误写不防恶意。
+
+**结构**（单个自包含 skill）：
+- `peer/SKILL.md` — 找谁、脚本子命令、brief 怎么写、拿回来怎么用、边界
+- `peer/scripts/peer.py` — `doctor` / `ask` / `draw`，纯 Python 标准库，兼容 3.9，每个子命令输出一个 JSON；启动前试写自检，拦不住就拒绝
+- `peer/references/known-behaviors.md` — 带日期与版本的 acpx / codex / agy / omp 行为
+
 **写 skill 的品味标杆**：本机的 web-access 与 baoyu-skills——确定性的活进脚本、目录自包含、原则先行且精简、skill 文本里不出现开发过程的编号。
 
 ## 开发规范
