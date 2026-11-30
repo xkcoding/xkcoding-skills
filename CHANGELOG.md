@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **peer**（新 Skill，新插件 `peer`）：`/peer` 让 Claude 在方案评审、方案讨论、博客评审、文档配图时去问 codex / agy / omp，产物由 Claude 写
+  - `ask` 把同一份 brief 发给一家或几家并发等待，支持续聊；`draw` 让 codex / agy 出图并按"本次调用新生成"取图，可在同一会话里改图；`doctor` 只检测与引导
+  - peer 写不进目标仓库：codex 用只读沙箱，agy 与 omp 整个进程跑在 `sandbox-exec` 里，启动前试写自检；调用期间的仓库变化只报告
+
 - **dispatch:agy**（新 Skill，`dispatch` 插件）：`/dispatch:agy` 把已 propose 的 OpenSpec change 派发给 agy（Google Antigravity CLI），流程与 `/dispatch:codex` 相同（派发 → 巡检 → 亲手验收 → `verify.md` → push → draft 评审请求）
   - lane 以 `agy --mode auto --settings <会话级 settings>` 启动：打开 agy 的 terminal sandbox、只信任 lane 的 worktree（无 trust 弹层）、`deny write_file(<主 checkout>)`，不写用户的 agy 配置；`launch` 先用不起 turn 的 `-p /config`、`-p /permissions` 回读，规则没生效或用户的 allow 规则覆盖主 checkout 就拒绝启动
   - goal 经 `/goal` 下达，skill 按名字点出；agy 没有可读的 goal 状态，巡检不出现 `goal_*`，`prompt --resume` 对 agy lane 拒绝
