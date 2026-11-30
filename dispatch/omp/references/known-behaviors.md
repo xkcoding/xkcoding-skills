@@ -17,6 +17,7 @@
 - (2026-11-02, omp 18.15.0) 界面：工作中有一行 `Working…`，底栏首段是转圈符加秒数（`⠧ 4s · GLM-5.3 · Goal 0 · <dir> · <branch> · 0.6%/1M`）；空闲时输入框是两条 `───` 之间的 `❯`，底栏首段换成静态图标；上边框可能带会话标题（`─── 󰗇 GREET: … ─`）；扩展状态行（`🔒 lane-guard: …`）在最后。启动时先画大字 banner 和一条 Tip。
 - (2026-11-02, omp 18.15.0) print 模式下 stdin 不是终端时 omp 卡在 `readPipedInput`，要 `< /dev/null`（只影响探针，lane 是交互模式）。
 - (2026-11-02, omp 18.15.0) 默认模型在 `omp config get modelRoles` 的 `default`；`omp models --json` 返回 `{"models":[{"provider","id","name",…}]}`，即已登录 provider 下可用的模型。
+- (2026-11-30, omp 18.16.0) 空输入框里会显示右对齐的灰色提示（源码 `composer-hints.ts`）：对话开始前是 `… to change thinking effort`，有后台子 agent 时是 `… to see N running agents`，用户做过该手势 3 次后不再显示。一条 lane 启动那一帧正好是它，当时的 `launch` 误报失败（`state: typed`），omp 其实已在干活。现在按"提示符后一大段空白、内容顶到右边框"识别，不看文案。
 
 ## herdr（对 omp）
 
@@ -29,6 +30,9 @@
 - (2026-11-02, omp 18.15.0) 工作中与空闲的界面识别对着实时 pane 复核过：herdr 报 `working` 的 7 次读取都判为 `working`，空闲判为 `ready`。
 - (2026-11-02, herdr 0.9.0 + omp 18.15.0) omp 退出（`/exit`）后 herdr 不再列出这个 agent（`list` 判 `no_agent`），但 pane 上留着 omp 最后一帧：输入框、底栏照旧在，下面接 `Resume this session with` / `omp --resume <id>` 和 shell 提示符。只看输入框会误判成空闲，所以状态栏之下出现这两行即判 `exited`。
 - (2026-11-02, herdr 0.9.0 + omp 18.15.0) `--strict` 下越界写弹出的 lane-guard 询问框替代了输入框：`╭─ lane-guard: allow write outside the lane? ─╮`，选项 `Deny`（默认，带光标）/ `Allow`，底部 `↑/↓ navigate  󰌑 select  󱊷 cancel`；底栏转圈符照转，herdr 报 `working`。所以 omp 的 `working` 要再读一次 pane，看到 `↑/↓` 这类选择提示即判 `blocked`。实测框开着时按一次回车 = Deny，文件没有写出，模型收到"被人拒绝"。
+- (2026-11-30, herdr 0.9.5) 命令行升级后 server 仍跑旧版，直到重启：`herdr --version` 报 0.9.5 时 `herdr status server --json` 的 `version` 仍是 0.9.0，两者兼容，派发照常。`herdr integration status` 的 `current (vN)` / `outdated (vA < vB)` / `not installed` 按命令行的版本判。
+- (2026-11-30, herdr 0.9.5 + omp 集成 v9 与 v10 + omp 18.16.0 + glm-5.3) 两个版本的集成都能报状态与 session；1 task 的 change 从 launch 到 `claims_done` 约 1 分钟。omp 跑完 goal 后 herdr 报 `done`。
+- (2026-11-30, herdr 0.9.5 源码与其测试，没有在 lane 上触发过) macOS 上终端处于 canonical 模式且一行超过 1024 字节时，`agent start` 拒绝并返回 `agent_start_input_failed`，不打字、不占名字（0.9.4 起；之前是悄悄截断）。omp 的启动参数约 1085 字节，codex 66、agy 89。`launch` 遇到它会隔几秒重试一次。
 
 ## lane-guard（sandbox-runtime 0.0.26）
 
@@ -62,6 +66,7 @@
 ## openspec
 
 - (2026-11-02, openspec 1.12.0) `openspec init --tools oh-my-pi` 写 `.omp/skills/openspec-*` 与 `.omp/commands/opsx-*.md`，不碰 home 目录。
+- (2026-11-30, openspec 1.12.0) 机器负载 40–60 时 `openspec instructions apply` 超过 90 秒没返回，一条已做完的 lane 因此读不到进度，下一轮恢复。`list` 对这种情况给 `progress_unreadable`。change 不存在时退出码 1，JSON 里是 `status[].message`，没有 `state`。
 
 ## 没验证过的说法
 
@@ -71,3 +76,4 @@
 - Linux（bubblewrap）上的 lane-guard：以上沙箱事实都只在 macOS 上测过。Linux 上 sandbox-runtime 用 `bwrap --unshare-net`，`allowLocalBinding` 不起作用：命名空间里的 loopback 应当可用，但宿主机上的服务够不着（读源码所得）。
 - Gradle、yarn 没测过；Maven 3.9+ 的 `./mvnw` 经 `MAVEN_ARGS` 带 `-gs` 的路径没测过。
 - 长任务下 context 占满、compaction、provider 限流时 omp lane 的表现。
+- `composer.predictions`（默认关）打开后，输入框里会有左对齐的预测文字（来自 omp 的配置项与 changelog）。没实测；会被当成已输入的文字而拒绝发送，不会往上面打字。

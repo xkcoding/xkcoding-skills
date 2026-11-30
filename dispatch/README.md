@@ -37,8 +37,8 @@
 |---|---|
 | [herdr](https://herdr.dev)，且 Claude Code 跑在 herdr pane 里 | lane 的 worktree、workspace、pane 都由它创建 |
 | codex CLI，已登录（`dispatch:codex`） | 执行者 |
-| omp（跑在 bun 上），默认模型有可用凭据，herdr 的 omp 集成已装；npm、ripgrep；macOS 或 Linux（Linux 另需 bubblewrap、socat）（`dispatch:omp`） | 执行者，及其沙箱（lane-guard 的 sandbox-runtime 依赖由 setup 征得同意后装进 skill 目录） |
-| agy（Antigravity CLI），已用 Google 账号登录，herdr 的 `antigravity-cli` 集成已装；macOS 或 Linux（`dispatch:agy`） | 执行者；lane 的边界靠 agy 自己的 terminal sandbox |
+| omp（跑在 bun 上），默认模型有可用凭据，herdr 的 omp 集成已装（版本过期只提醒，不挡）；npm、ripgrep；macOS 或 Linux（Linux 另需 bubblewrap、socat）（`dispatch:omp`） | 执行者，及其沙箱（lane-guard 的 sandbox-runtime 依赖由 setup 征得同意后装进 skill 目录） |
+| agy（Antigravity CLI），已用 Google 账号登录，herdr 的 `antigravity-cli` 集成已装（版本过期只提醒，不挡）；macOS 或 Linux（`dispatch:agy`） | 执行者；lane 的边界靠 agy 自己的 terminal sandbox |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI | 进度与状态的唯一来源 |
 | 目标仓库已执行 `openspec init --tools codex`（或 `--tools oh-my-pi`、`--tools antigravity`），且 `.agents/skills/`（或 `.omp/skills/`）**已提交** | lane 里的 agent 靠它跑 OpenSpec apply；lane 从 git 拉出，没提交的文件它看不到。omp 认 `.omp`、`.agents`、`.claude` 三处；codex 与 agy 都认 `.agents` |
 | `git`、`jq`、`python3` | 脚本运行时 |

@@ -40,7 +40,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor codex
 
 - `required_tools` 里有 `ok: false`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、没有**已提交**的 `.agents/skills/openspec-apply-change/`、codex 未登录 → 停下，说清缺什么，请用户运行 `/dispatch:codex setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
 - `gh` / `glab` 缺失或未登录不算停：它们只管"开评审请求"，push 不需要它们。具体会怎样由 `plan` 返回的 `review` 决定，在确认页里提前说明。
-- 工具版本与 `verified_against` 不同：报告一行，继续。
+- 工具版本与 `verified_against` 不同，或 `env.herdr_server_version`（正在跑的 server，空串为读不到）与 herdr 命令行版本不同：各报告一行，继续。server 要不要重启由用户决定，重启会影响里面的 agent。
 
 ## 调度哲学
 
@@ -115,6 +115,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 | `claims_done` | [验收与发布](#验收与发布) |
 | `verified_unpublished` | 直接 `publish`（上次发布没成） |
 | `published` | 只报告 |
+| `progress_unreadable` | 这次没读到进度（`progress_error` 写着原因，常见是机器太忙、`openspec` 超时），说明不了做没做完。一行报告，不催、不验收；下次巡检再看。连续几次都读不到就把原因交给用户 |
 | `idle_unfinished` | 先读 pane。lane 在提问或报告阻塞 → 把原话交给用户并 `note … escalate`，不续跑。只是停了 → `prompt --continue`。`nudges_without_progress` ≥ 2 → 不再续跑，上报 |
 | `blocked` | 读 pane，把请求原文交给用户。**不代答审批。** 启动期那类弹层按「先看再动」处理 |
 | `goal_usage_limited` | 账号限流。`prompt --resume`，每次巡检最多一次；下次巡检再看 |
@@ -162,7 +163,7 @@ gh pr merge <number> --squash --delete-branch   # GitLab: glab mr merge <iid>；
 
 ## 技术事实
 
-下面是 2026-09 在 herdr 0.9.0、codex 0.154–0.155、openspec 1.13.1 上实测到的。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
+下面是 2026-09 在 herdr 0.9.0、codex 0.154–0.155、openspec 1.13.1 上实测到的；2026-11-30 在 herdr 0.9.5、codex 0.172.0、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
 
 - herdr 的 `agent_status` 不可靠：同一时刻三条都已完成的 lane 分别读出 `done`、`idle`、`working`。它只是辅助信号。
 - codex 工作期间 composer 依然可见；"有 composer"不等于"空闲"。

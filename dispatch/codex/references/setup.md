@@ -56,6 +56,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" forge --forget
 
 `tools.*.version` 与 `verified_against` 不同的，每个工具报告一行（"codex 0.157.0，本 skill 验证于 0.155.0"）。不阻塞，不建议降级。
 
+`env.herdr_server_version` 是正在跑的 herdr server 的版本，升级 herdr 命令行之后 server 还停在旧版，直到重启。与命令行不同就报告一行；重启会影响里面正在跑的 agent，由用户决定。
+
 ## 上手引导
 
 体检之后给出下面这些。保持简短。

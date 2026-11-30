@@ -34,7 +34,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor agy
 | 体检字段 | 告诉用户 |
 |---|---|
 | `logins.agy_signed_in: false` | 请自己运行 `agy`，在里面用 Google 账号登录；登录后在 `/model` 里选好要用的模型。lane 用的就是这里选的模型 |
-| `env.herdr_antigravity_integration: false` | 请自己运行 `herdr integration install antigravity-cli`（它会写 `~/.gemini/config/hooks/herdr-agent-state.sh` 并在 `~/.gemini/config/hooks.json` 里登记）。没有它 herdr 报不出 agy 的状态与 session |
+| `env.herdr_antigravity_integration: outdated` / `unknown` | 不阻塞。`outdated` 是集成比 herdr 命令行期望的旧，用 `herdr integration install antigravity-cli` 升级；`unknown` 时看 `herdr integration status` |
+| `env.herdr_antigravity_integration: missing` | 请自己运行 `herdr integration install antigravity-cli`（它会写 `~/.gemini/config/hooks/herdr-agent-state.sh` 并在 `~/.gemini/config/hooks.json` 里登记）。没有它 herdr 报不出 agy 的状态与 session |
 | `env.sandbox_platform_supported: false` | agy lane 只在 macOS 与 Linux 上派发：边界靠 agy 自己的 terminal sandbox |
 | `logins.gh_authenticated: false` | 可选，仅 GitHub 仓库相关。请自己运行 `gh auth login`；不登录也能用，只是 lane 验证后只 push、不开 PR。GitLab 对应 `glab auth login --hostname <host>` |
 | `env.in_herdr_pane: false` | 派发需要 Claude Code 跑在 herdr pane 里：先运行 `herdr`，再在其中启动 `claude` |
@@ -59,6 +60,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" forge --forget
 ## 版本差异
 
 `tools.*.version` 与 `verified_against` 不同的，每个工具报告一行（"agy 1.5.20，本 skill 验证于 1.5.18"）。不阻塞，不建议降级。agy 迭代很快，Auto 模式与沙箱的细节变过，遇到不符的行为以眼前为准，并更新 `known-behaviors.md`。
+
+`env.herdr_server_version` 是正在跑的 herdr server 的版本，升级 herdr 命令行之后 server 还停在旧版，直到重启。与命令行不同就报告一行；重启会影响里面正在跑的 agent，由用户决定。
 
 ## 上手引导
 

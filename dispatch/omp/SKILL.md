@@ -40,10 +40,11 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor omp
 
 只读，输出一份 JSON。它对每个工具**实际执行** version 命令——`PATH` 上存在但跑不起来的 shim 也算缺失。
 
-- `required_tools` 里有 `ok: false`（含 `sandbox_runtime`：skill 目录里的沙箱依赖没装）、`logins.omp_model` 为空或 `logins.omp_model_ready` 为 false、`env.herdr_omp_integration` 为 false、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.omp_apply_skill_tracked` 为 false（`.omp/skills/`、`.agents/skills/`、`.claude/skills/` 下都没有**已提交**的 `openspec-apply-change`）→ 停下，说清缺什么，请用户运行 `/dispatch:omp setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
+- `required_tools` 里有 `ok: false`（含 `sandbox_runtime`：skill 目录里的沙箱依赖没装）、`logins.omp_model` 为空或 `logins.omp_model_ready` 为 false、`env.herdr_omp_integration` 为 `missing`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.omp_apply_skill_tracked` 为 false（`.omp/skills/`、`.agents/skills/`、`.claude/skills/` 下都没有**已提交**的 `openspec-apply-change`）→ 停下，说清缺什么，请用户运行 `/dispatch:omp setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
 - `env.sandbox_platform` 不是 macOS 或 Linux → 停下：这里没有 OS 沙箱，不派发。
 - `gh` / `glab` 缺失或未登录不算停：它们只管"开评审请求"，push 不需要它们。具体会怎样由 `plan` 返回的 `review` 决定，在确认页里提前说明。
-- 工具版本与 `verified_against` 不同：报告一行，继续。
+- `env.herdr_omp_integration` 为 `outdated`（装了，但比 herdr 命令行期望的旧）或 `unknown`（没看懂 herdr 的回答）：报告一行，带上 `herdr integration install omp`，继续。
+- 工具版本与 `verified_against` 不同，或 `env.herdr_server_version`（正在跑的 server，空串为读不到）与 herdr 命令行版本不同：各报告一行，继续。server 要不要重启由用户决定，重启会影响里面的 agent。
 
 ## 调度哲学
 
@@ -123,6 +124,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 | `claims_done` | [验收与发布](#验收与发布) |
 | `verified_unpublished` | 直接 `publish`（上次发布没成） |
 | `published` | 只报告 |
+| `progress_unreadable` | 这次没读到进度（`progress_error` 写着原因，常见是机器太忙、`openspec` 超时），说明不了做没做完。一行报告，不催、不验收；下次巡检再看。连续几次都读不到就把原因交给用户 |
 | `idle_unfinished` | 先读 pane。lane 在提问或报告阻塞 → 把原话交给用户并 `note … escalate`，不续跑。只是停了 → `prompt --continue`。`nudges_without_progress` ≥ 2 → 不再续跑，上报 |
 | `blocked` | 读 pane，把请求原文交给用户。omp lane 在 `--strict` 下的越界询问就是这一类（`agent.status` 写着 `dialog in pane`）。**不代答，不按键** |
 | `goal_paused` / `goal_budget_limited` / `goal_dropped` | 上报，不恢复：暂停多半是用户自己按的；`dropped` 是 goal 被放弃 |
@@ -170,7 +172,7 @@ lane 的策略文件与临时目录留在 `~/.claude/dispatch/<repo-id>/` 下（
 
 ## 技术事实
 
-下面是 2026-11-02 在 herdr 0.9.0（omp 集成 v9）、omp 18.15.0、sandbox-runtime 0.0.26、glm-5.3 上实测到的。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
+下面是 2026-11-02 在 herdr 0.9.0（omp 集成 v9）、omp 18.15.0、sandbox-runtime 0.0.26、glm-5.3 上实测到的；2026-11-30 在 herdr 0.9.5、omp 18.16.0（集成 v10）、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
 
 - `--goal` 随启动参数下达，omp 画出界面就开工；没有项目信任框。
 - herdr 一启动就报告 omp 的 session（一个 JSONL 路径），所以"有 session"不能证明什么；goal 状态从这个文件里读。一轮结束后 herdr 报 `idle`；herdr 会先于界面报就绪，`launch` 会等界面出来再判断。

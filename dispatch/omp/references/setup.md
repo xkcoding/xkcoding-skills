@@ -41,7 +41,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor omp
 |---|---|
 | `logins.omp_model` 为空 | omp 还没有默认模型。请自己运行 `omp login` 登录 provider，再在 `omp` 里用 `/model` 选一个默认模型（会写进 omp 的 `modelRoles.default`） |
 | `logins.omp_model_ready: false` | omp 的默认模型（`logins.omp_model`）不在已登录 provider 提供的模型里。请自己 `omp login`，或在 omp 里换一个默认模型；`omp models` 可以看到当前可用的。不经手、不打印任何凭据 |
-| `env.herdr_omp_integration: false` | herdr 的 omp 集成没装或过期，巡检读不到 omp 的状态与 session。请自己运行 `herdr integration install omp`（它会在 `~/.omp/agent/extensions/` 下写一个文件） |
+| `env.herdr_omp_integration: missing` | herdr 的 omp 集成没装，巡检读不到 omp 的状态与 session。请自己运行 `herdr integration install omp`（它会在 `~/.omp/agent/extensions/` 下写一个文件） |
+| `env.herdr_omp_integration: outdated` / `unknown` | 不阻塞。`outdated` 是集成比 herdr 命令行期望的旧，同一条命令升级；`unknown` 时看 `herdr integration status` |
 | `logins.gh_authenticated: false` | 可选，仅 GitHub 仓库相关。请自己运行 `gh auth login`；不登录也能用，只是 lane 验证后只 push、不开 PR。GitLab 对应 `glab auth login --hostname <host>` |
 | `env.in_herdr_pane: false` | 派发需要 Claude Code 跑在 herdr pane 里：先运行 `herdr`，再在其中启动 `claude` |
 | `repo.has_openspec_dir: false` | 请自己运行 `openspec init --tools claude,oh-my-pi`（它是交互式的） |
@@ -65,6 +66,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" forge --forget
 ## 版本差异
 
 `tools.*.version` 与 `verified_against` 不同的，每个工具报告一行（"omp 18.16.0，本 skill 验证于 18.15.0"）。不阻塞，不建议降级。omp 迭代很快，版本不同时更要留意 `references/known-behaviors.md` 里的界面与 session 格式。`sandbox_runtime` 例外：版本不等于 lockfile 里的版本时它直接是 `ok: false`，重跑上表那条 `npm ci` 即可。
+
+`env.herdr_server_version` 是正在跑的 herdr server 的版本，升级 herdr 命令行之后 server 还停在旧版，直到重启。与命令行不同就报告一行；重启会影响里面正在跑的 agent，由用户决定。
 
 ## 上手引导
 

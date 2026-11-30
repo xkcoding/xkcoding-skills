@@ -28,6 +28,9 @@
 - (2026-11-27, herdr 0.9.0 + antigravity-cli 集成 v3) 集成由 `herdr integration install antigravity-cli` 写到 `~/.gemini/config/hooks/herdr-agent-state.sh`，并在 `~/.gemini/config/hooks.json` 里登记（与已有的 cmux 条目并存）；`herdr integration status` 显示 `antigravity-cli: current (v3)`。
 - (2026-11-27, herdr 0.9.0) agy 的 session 在首个 prompt 之前为 null，首个 turn 期间出现，`source: "herdr:antigravity_cli"`，值即 agy 的 conversation id。
 - (2026-11-27, herdr 0.9.0) `herdr agent prompt` 刚返回时 agent 状态还是 `idle`，几秒后才变成 `working`；一轮做完后 herdr 报 `idle` 或 `done`（两种都见过，goal 那一轮之后与普通 prompt 之后都出现过 `done`）。`/quit` 之后 herdr 不再列出这个 agent。
+- (2026-11-30, herdr 0.9.5) 命令行升级后 server 仍跑旧版，直到重启：`herdr --version` 报 0.9.5 时 `herdr status server --json` 的 `version` 仍是 0.9.0，两者兼容，派发照常。`herdr integration status` 的 `current (vN)` / `outdated (vA < vB)` / `not installed` 按命令行的版本判。
+- (2026-11-30, herdr 0.9.5 + antigravity-cli 集成 v3 与 v4 + agy 1.5.20) 两个版本的集成都能报状态与 session；1 task 的 change 从 goal 到 `claims_done` 约 2 分钟，完成后 herdr 报 `done`。
+- (2026-11-30, herdr 的 agy 识别规则 2026.10.05.1) agy 回到输入框就算 idle，哪怕它的后台任务或子 agent 还在跑（来自规则文件，没在 lane 上遇到过）。识别规则由 herdr 远程下发并缓存，不随 server 版本走。
 
 ## 端到端（2026-11-27，agy 1.5.18，herdr 0.9.0，Gemini 4 Neon (High)，macOS）
 
@@ -43,6 +46,7 @@
 ## openspec
 
 - (2026-11-27, openspec 1.12.0) `openspec init --tools antigravity` 写 `.agents/skills/openspec-*`（与 `--tools codex` 同一个目录）和 `.agents/workflows/opsx-*.md`（agy 的 slash 命令）。
+- (2026-11-30, openspec 1.12.0) 机器负载 40–60 时 `openspec instructions apply` 超过 90 秒没返回，一条已做完的 lane 因此读不到进度，下一轮恢复。`list` 对这种情况给 `progress_unreadable`。change 不存在时退出码 1，JSON 里是 `status[].message`，没有 `state`。
 
 ## 没验证过的说法
 
