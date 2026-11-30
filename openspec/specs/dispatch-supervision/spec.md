@@ -110,6 +110,10 @@ When the lane's executor reports its goal as limited by usage, the supervisor SH
 - **WHEN** an omp lane's goal is reported as blocked
 - **THEN** the supervisor SHALL escalate the lane with the recorded reason and SHALL NOT resume it
 
+#### Scenario: agy lane stopped with tasks left
+- **WHEN** an agy lane, whose executor reports no goal state, is idle with tasks remaining
+- **THEN** the supervisor SHALL NOT send a goal resume, and SHALL handle the lane as a stopped lane: read the pane, surface a question or blocker, or otherwise send one continuation prompt
+
 ### Requirement: Unreadable progress is not unfinished work
 When OpenSpec's apply status cannot be obtained for a lane whose agent is not in the middle of a turn, the sweep SHALL report the lane's progress as unreadable together with the reason, SHALL NOT classify the lane as unfinished or as claiming completion, and SHALL NOT nudge it. A continuation prompt SHALL be refused while the lane's progress is unreadable. An unreadable lane SHALL NOT count as settled. A verdict that does not depend on progress — published, verified, pushed by the lane, blocked, no agent, unknown executor, ambiguous agent, or a parked goal — SHALL be reported as before.
 

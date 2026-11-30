@@ -31,8 +31,12 @@ After its checks, the setup sub-command SHALL present a short walkthrough coveri
 Before creating anything, a dispatch SHALL verify the tools and environment the selected executor requires. It SHALL NOT install, log in, or initialize anything. When a required item is missing it SHALL stop, name the item, and point the user to the setup sub-command of the same entry command.
 
 #### Scenario: Required tool missing at dispatch time
-- **WHEN** `/dispatch:codex` is invoked and `codex` does not run, or `/dispatch:omp` is invoked and `omp` does not run
+- **WHEN** `/dispatch:codex` is invoked and `codex` does not run, `/dispatch:omp` is invoked and `omp` does not run, or `/dispatch:agy` is invoked and `agy` does not run
 - **THEN** no worktree, workspace or agent SHALL be created, and the user SHALL be told what is missing and to run the setup sub-command
+
+#### Scenario: agy on a platform without its terminal sandbox
+- **WHEN** `/dispatch:agy` is invoked on an operating system other than macOS or Linux
+- **THEN** no worktree, workspace or agent SHALL be created, and the user SHALL be told that agy lanes need agy's terminal sandbox
 
 #### Scenario: Review-request tool missing
 - **WHEN** the forge tool that matches the `origin` host is missing or unauthenticated but all required tools are present
@@ -68,9 +72,17 @@ The setup sub-command SHALL NOT log in to any service, handle any credential, ch
 - **WHEN** `omp` runs but no default model is set, or the default model is not among the models its logged-in providers offer
 - **THEN** the setup sub-command SHALL tell the user to log in and choose a default model in omp themselves, and SHALL NOT print or handle any credential
 
+#### Scenario: agy is installed but not signed in
+- **WHEN** `agy` runs but cannot report its quota or model without a sign-in
+- **THEN** the setup sub-command SHALL tell the user to start `agy` and sign in themselves, and SHALL NOT print or handle any credential
+
 #### Scenario: herdr's omp integration is missing
 - **WHEN** herdr reports its omp integration as not installed
 - **THEN** the setup sub-command SHALL tell the user to run `herdr integration install omp` themselves and SHALL NOT run it
+
+#### Scenario: herdr's Antigravity integration is missing
+- **WHEN** the executor is agy and herdr reports its `antigravity-cli` integration as not installed or not current
+- **THEN** the setup sub-command SHALL tell the user to run `herdr integration install antigravity-cli` themselves and SHALL NOT run it
 
 #### Scenario: Session is not inside a herdr pane
 - **WHEN** the herdr pane environment is absent or the herdr socket cannot be reached
@@ -84,8 +96,12 @@ The setup sub-command SHALL NOT log in to any service, handle any credential, ch
 - **WHEN** the executor is omp and the target repository has no committed `openspec-apply-change/SKILL.md` under `.omp/skills/`, `.agents/skills/` or `.claude/skills/`
 - **THEN** the setup sub-command SHALL tell the user to run `openspec init --tools oh-my-pi` and commit the result, and SHALL NOT run it
 
+#### Scenario: Repository lacks an OpenSpec skill agy can find
+- **WHEN** the executor is agy and the target repository has no committed `.agents/skills/openspec-apply-change/SKILL.md`
+- **THEN** the setup sub-command SHALL tell the user to run `openspec init --tools antigravity` and commit the result, and SHALL NOT run it
+
 ### Requirement: Each executor's dependencies are detected by running them
-The setup sub-command and the dispatch-time gate SHALL determine whether each tool the selected executor needs is available by executing that tool's version command. For every executor these are `openspec`, `herdr`, `git`, `gh` and `glab`; codex additionally needs `codex`; omp additionally needs `omp`, `rg`, `npm`, and the sandbox dependency installed in the skill directory. Resolving a path to an executable SHALL NOT count as evidence that the tool works. Tools only another executor needs SHALL NOT be reported as missing.
+The setup sub-command and the dispatch-time gate SHALL determine whether each tool the selected executor needs is available by executing that tool's version command. For every executor these are `openspec`, `herdr`, `git`, `gh` and `glab`; codex additionally needs `codex`; omp additionally needs `omp`, `rg`, `npm`, and the sandbox dependency installed in the skill directory; agy additionally needs `agy`. Resolving a path to an executable SHALL NOT count as evidence that the tool works. Tools only another executor needs SHALL NOT be reported as missing.
 
 #### Scenario: A shim resolves but the tool does not run
 - **WHEN** an executable named `codex` is found on `PATH` but its version command exits with an error
@@ -98,6 +114,10 @@ The setup sub-command and the dispatch-time gate SHALL determine whether each to
 #### Scenario: Codex absent when dispatching to omp
 - **WHEN** `/dispatch:omp setup` runs on a machine without codex
 - **THEN** codex SHALL NOT be reported as missing
+
+#### Scenario: Other executors absent when dispatching to agy
+- **WHEN** `/dispatch:agy setup` runs on a machine without codex, omp, `rg` or `npm`
+- **THEN** none of them SHALL be reported as missing
 
 #### Scenario: pi is not needed
 - **WHEN** `/dispatch:omp setup` runs on a machine without pi
