@@ -209,3 +209,18 @@ After sending a corrective or continuation prompt to an omp lane, the dispatcher
 #### Scenario: Text left in the input box
 - **WHEN** a continuation prompt was typed into an omp lane but the lane remains idle with that text in its input box
 - **THEN** the dispatcher SHALL press enter once and the prompt SHALL be delivered exactly once
+
+### Requirement: omp's placeholder hint is not typed text
+A hint that omp shows in its empty input box SHALL NOT be read as text waiting to be submitted. Text that a person or a prompt actually put in the input box SHALL still be recognised as such, and nothing SHALL be typed over it.
+
+#### Scenario: Hint at start-up
+- **WHEN** omp has drawn its interface and its empty input box shows a right-aligned hint
+- **THEN** the pane SHALL be read as an empty input box, and the launch SHALL be reported as successful
+
+#### Scenario: Hint about running agents
+- **WHEN** an idle omp shows a right-aligned hint whose wording the engine has never seen
+- **THEN** the pane SHALL be read as an empty input box
+
+#### Scenario: Text left in the box
+- **WHEN** the input box holds text directly after its prompt sign
+- **THEN** the pane SHALL be read as holding typed text and a prompt SHALL be refused
