@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING** — **dispatch:pi**：`/dispatch:pi` 与引擎里的 pi 执行者删除，由 `/dispatch:omp` 取代。已经派发的 pi lane 在 `status` 里显示为 `unknown_executor`，巡检不再向它们发送任何输入：进到 `<repo>.lanes/<change>/` 原地 `/opsx:apply` 收尾，或移除 worktree 后用 `/dispatch:omp` 重新派发
 
+### Fixed
+
+- **dispatch**：herdr 0.9.5 之后的跟进
+  - 读不到一条 lane 的进度时（`openspec` 超时或报错）给出 `progress_unreadable` 并附原因，不再把做完的 lane 判成 `idle_unfinished`；`prompt --continue` 也拒绝
+  - omp 空输入框里的右对齐提示不再当成没发出去的文字，`launch` 不再因此误报失败
+  - herdr 集成过期只提醒，没装才停；`env.herdr_omp_integration` / `env.herdr_antigravity_integration` 改为 `current` / `outdated` / `missing` / `unknown`
+  - `doctor` 报告正在跑的 herdr server 版本（`env.herdr_server_version`），与命令行不同时提醒
+  - herdr 拒绝启动命令（`agent_start_input_failed`）时隔几秒重试一次，不再先等满 90 秒
+
 ### Added
 
 - **peer**（新 Skill，新插件 `peer`）：`/peer` 让 Claude 在方案评审、方案讨论、博客评审、文档配图时去问 codex / agy / omp，产物由 Claude 写

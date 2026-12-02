@@ -15,6 +15,9 @@
 - (2026-09-18, 0.155) lane 正在工作时再收到一条 `/goal …`：未见 `Replace goal?` 弹层，原 goal 照常完成。不要依赖这一点——`lane.py` 本来就不会在 lane 工作时发送。
 - (2026-09-18, 0.154–0.155) goal 的权威状态在 `~/.codex/goals_1.sqlite` 的 `thread_goals` 表（`thread_id` = herdr 报告的 session id；`status` ∈ `active` / `paused` / `blocked` / `usage_limited` / `budget_limited` / `complete`）。`~/.codex/sqlite/goals_1.sqlite` 也存在但是空的。
 - (2026-09-18, 0.155) 3 条 lane 并行、各 3 个小 task：每条约 2.7–3.1 万 token、52–78 秒。
+- (2026-11-30, codex 0.172.0, herdr 0.9.5) 目录信任框标题是 `Folder access`，`1. Trust and continue`（默认）/ `2. Back to Agent Command Center`，底部 `enter continue · esc back`；接受会往 `~/.codex/config.toml` 写一条主仓库根的 `[projects."…"]`。`herdr agent start` 此时返回成功，herdr 报 `blocked`。
+- (2026-11-30, codex 0.172.0) hook 有新增或变化时（例如刚升级 herdr 的 codex 集成），信任目录之后还会弹 `Hooks need review`：`1. Review hooks` / `2. Trust all and continue` / `3. Continue without trusting (hooks won't run)`。herdr 此时报 `idle`，`list` 判 `idle_unfinished`，读 pane 才看得出；`lane.py` 判这一帧为 `dialog`，不会往里发。信任 hook 是用户的决定，不代答。选 3 没有写 `~/.codex/config.toml`；那条 lane 的 session 一直为 null，goal 状态读不到，仍按 `tasks.md` 走到 `claims_done`。
+- (2026-11-30, codex 0.172.0, GPT-6-Astra high) 1 task 的 change：`/goal` 送达后约 1 分钟到 `claims_done`，herdr 报 `done`。
 
 ## herdr
 
@@ -26,6 +29,8 @@
 - (2026-09-18, 0.9.0) `herdr agent prompt … --wait` 被中断时，prompt 已经送达。
 - (2026-09-18, 0.9.0) `herdr agent wait <name> --until <status> --timeout <ms>` 可用来等状态变化，不必 sleep。
 - (2026-09-18, 0.9.0) `herdr worktree remove --workspace <ws>` 杀掉其中的 agent 并删除 checkout，分支与 commit 保留；主仓库那个 workspace 用 `herdr workspace close <ws>`。
+- (2026-11-30, herdr 0.9.5) 命令行升级后 server 仍跑旧版，直到重启：`herdr --version` 报 0.9.5 时 `herdr status server --json` 的 `version` 仍是 0.9.0，两者兼容，派发照常。`herdr integration status` 的 `current (vN)` / `outdated (vA < vB)` / `not installed` 按命令行的版本判。
+- (2026-11-30, herdr 0.9.5) 同一仓库首次 `worktree create` 仍多开 1 个对应主仓库的 workspace。
 
 ## 评审请求的 CLI
 
@@ -52,6 +57,7 @@
 - (2026-09-18, 1.13.1) `openspec init --tools codex` 只往仓库写 `.agents/skills/openspec-*`，不碰 home 目录。
 - (2026-09-18, 1.13.1) change 目录里 OpenSpec 不认识的文件（`verify.md`）是惰性的：`status` 不受影响，`validate --strict` 通过，`archive` 会把它一并归档。
 - (2026-09-18, 1.13.1) 官方 apply skill 写明 "Pause if: Task is unclear → ask for clarification"、"Error or blocker encountered → report and wait for guidance"——无人值守的 lane 会因此合理地停住，所以续跑之前要先看它是不是在提问。
+- (2026-11-30, openspec 1.12.0) 机器负载 40–60 时 `openspec instructions apply` 超过 90 秒没返回，一条已做完的 lane 因此读不到进度，下一轮恢复。`list` 对这种情况给 `progress_unreadable`。change 不存在时退出码 1，JSON 里是 `status[].message`，没有 `state`。
 
 ## 没验证过的说法
 
