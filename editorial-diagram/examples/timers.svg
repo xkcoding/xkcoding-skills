@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 380">
+  <!-- Calibration: redraw of the Timers figure from Anthropic's “Building always-on agents”. Compare against the original before changing the stylesheet. -->
+  <style>
+    text { font-family: 'Inter', 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif; fill: #1f1f1e; }
+
+    /* surfaces */
+    .bg          { fill: #ffffff; }
+    .panel       { fill: #f1efe8; }
+    .node        { fill: #ffffff; stroke: #1f1f1e; stroke-width: 2; }
+    .node-focus  { fill: #ffffff; stroke: #d55e00; stroke-width: 2; }
+    .node-active { fill: #fdf1e8; stroke: #d55e00; stroke-width: 2; }
+    .halo        { fill: #f3cfb3; opacity: 0.55; }
+    .node-muted  { fill: #ffffff; stroke: #dddbd2; stroke-width: 2; }
+    .row         { fill: #ffffff; stroke: #dddbd2; stroke-width: 1.5; }
+    .row-muted   { fill: #faf9f5; stroke: #dddbd2; stroke-width: 1.5; }
+    .row-gone    { fill: none; stroke: #9c9a92; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .group-focus { fill: #ffffff; stroke: #d55e00; stroke-width: 2; }
+    .group-ask   { fill: #ffffff; stroke: #d55e00; stroke-width: 2; stroke-dasharray: 6 4; }
+    .divider     { stroke: #e9e7df; stroke-width: 1.5; }
+    .perforation { stroke: #9c9a92; stroke-width: 1; stroke-dasharray: 3 3; }
+    .area        { fill: #fcefe5; }
+
+    /* lines */
+    .flow        { fill: none; stroke: #1f1f1e; stroke-width: 2; }
+    .flow-accent { fill: none; stroke: #d55e00; stroke-width: 2.5; }
+    .flow-async  { fill: none; stroke: #1f1f1e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .flow-wake   { fill: none; stroke: #d55e00; stroke-width: 2; stroke-dasharray: 6 5; }
+    .guide       { fill: none; stroke: #9c9a92; stroke-width: 1.2; stroke-dasharray: 4 4; }
+
+    /* text roles */
+    .name        { font-size: 13px; font-weight: 700; }
+    .name-accent { font-size: 13px; font-weight: 700; fill: #d55e00; }
+    .name-muted  { font-size: 13px; font-weight: 700; fill: #666664; }
+    .role        { font-size: 11px; fill: #666664; }
+    .panel-title { font-size: 13px; font-weight: 700; fill: #d55e00; }
+    .panel-type  { font-size: 11px; fill: #666664; }
+    .col-head    { font-size: 11px; font-weight: 700; fill: #55554f; }
+    .lane-head   { font-size: 11.5px; font-weight: 700; }
+    .cell        { font-size: 11px; }
+    .cell-muted  { font-size: 11px; fill: #666664; }
+    .cell-faint  { font-size: 11px; fill: #9c9a92; }
+    .status-on   { font-size: 11px; font-weight: 700; fill: #d55e00; }
+    .status-off  { font-size: 11px; fill: #9c9a92; }
+    .step        { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
+    .step-ink    { font-size: 10.5px; font-weight: 700; fill: #1f1f1e; }
+    .note        { font-size: 10px; fill: #666664; }
+    .big         { font-size: 16px; font-weight: 700; fill: #d55e00; }
+    .callout     { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
+    .glyph       { fill: #1f1f1e; }
+    .glyph-line  { fill: none; stroke: #d55e00; stroke-width: 2; stroke-linecap: round; }
+  </style>
+  <defs>
+    <!-- size in user space: the head stays the same whatever the stroke width -->
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f1f1e"/>
+    </marker>
+    <marker id="head-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d55e00"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="100%" height="100%"/>
+
+  <!-- Timers group (the subject of the figure) -->
+  <rect class="group-focus" x="210" y="28" width="282" height="236" rx="12"/>
+  <text x="351" y="54" text-anchor="middle"><tspan class="panel-title">Timers</tspan><tspan class="panel-type" dx="10">Database table</tspan></text>
+
+  <!-- ticket: follow-up -->
+  <rect class="row" x="226" y="68" width="118" height="180" rx="9"/>
+  <circle class="glyph-line" cx="285" cy="108" r="17"/>
+  <line class="glyph-line" stroke-width="1.4" x1="285.0" y1="96.5" x2="285.0" y2="92.8"/>
+  <line class="glyph-line" stroke-width="1.4" x1="291.5" y1="96.7" x2="292.6" y2="94.8"/>
+  <line class="glyph-line" stroke-width="1.4" x1="296.3" y1="101.5" x2="298.2" y2="100.4"/>
+  <line class="glyph-line" stroke-width="1.4" x1="296.5" y1="108.0" x2="300.2" y2="108.0"/>
+  <line class="glyph-line" stroke-width="1.4" x1="296.3" y1="114.5" x2="298.2" y2="115.6"/>
+  <line class="glyph-line" stroke-width="1.4" x1="291.5" y1="119.3" x2="292.6" y2="121.2"/>
+  <line class="glyph-line" stroke-width="1.4" x1="285.0" y1="119.5" x2="285.0" y2="123.2"/>
+  <line class="glyph-line" stroke-width="1.4" x1="278.5" y1="119.3" x2="277.4" y2="121.2"/>
+  <line class="glyph-line" stroke-width="1.4" x1="273.7" y1="114.5" x2="271.8" y2="115.6"/>
+  <line class="glyph-line" stroke-width="1.4" x1="273.5" y1="108.0" x2="269.8" y2="108.0"/>
+  <line class="glyph-line" stroke-width="1.4" x1="273.7" y1="101.5" x2="271.8" y2="100.4"/>
+  <line class="glyph-line" stroke-width="1.4" x1="278.5" y1="96.7" x2="277.4" y2="94.8"/>
+  <path class="glyph-line" stroke-width="2.6" d="M285,108 V97"/>
+  <path class="glyph-line" stroke-width="2.6" d="M285,108 V118"/>
+  <text class="big" x="285" y="152" text-anchor="middle">Thu 18:00</text>
+  <text class="cell" x="285" y="171" text-anchor="middle">Check whether</text>
+  <text class="cell" x="285" y="185" text-anchor="middle">the reply came</text>
+  <line class="perforation" x1="234" y1="200" x2="336" y2="200"/>
+  <text class="name" font-size="11.5" x="285" y="219" text-anchor="middle">Follow-up</text>
+  <text class="role" x="285" y="235" text-anchor="middle">Set by the agent</text>
+
+  <!-- ticket: schedule -->
+  <rect class="row" x="358" y="68" width="118" height="180" rx="9"/>
+  <circle class="glyph-line" cx="417" cy="108" r="17"/>
+  <line class="glyph-line" stroke-width="1.4" x1="417.0" y1="96.5" x2="417.0" y2="92.8"/>
+  <line class="glyph-line" stroke-width="1.4" x1="423.5" y1="96.7" x2="424.6" y2="94.8"/>
+  <line class="glyph-line" stroke-width="1.4" x1="428.3" y1="101.5" x2="430.2" y2="100.4"/>
+  <line class="glyph-line" stroke-width="1.4" x1="428.5" y1="108.0" x2="432.2" y2="108.0"/>
+  <line class="glyph-line" stroke-width="1.4" x1="428.3" y1="114.5" x2="430.2" y2="115.6"/>
+  <line class="glyph-line" stroke-width="1.4" x1="423.5" y1="119.3" x2="424.6" y2="121.2"/>
+  <line class="glyph-line" stroke-width="1.4" x1="417.0" y1="119.5" x2="417.0" y2="123.2"/>
+  <line class="glyph-line" stroke-width="1.4" x1="410.5" y1="119.3" x2="409.4" y2="121.2"/>
+  <line class="glyph-line" stroke-width="1.4" x1="405.7" y1="114.5" x2="403.8" y2="115.6"/>
+  <line class="glyph-line" stroke-width="1.4" x1="405.5" y1="108.0" x2="401.8" y2="108.0"/>
+  <line class="glyph-line" stroke-width="1.4" x1="405.7" y1="101.5" x2="403.8" y2="100.4"/>
+  <line class="glyph-line" stroke-width="1.4" x1="410.5" y1="96.7" x2="409.4" y2="94.8"/>
+  <path class="glyph-line" stroke-width="2.6" d="M417,108 V97"/>
+  <path class="glyph-line" stroke-width="2.6" d="M417,108 H408"/>
+  <path class="glyph-line" d="M396,92 A26,26 0 1 1 404,130" stroke-width="2"/>
+  <path d="M432,84 l7,-1 -2,7 z" fill="#d55e00"/>
+  <text class="big" x="417" y="152" text-anchor="middle">Fri 09:00</text>
+  <text class="cell" x="417" y="171" text-anchor="middle">Daily</text>
+  <text class="cell" x="417" y="185" text-anchor="middle">newsletter</text>
+  <line class="perforation" x1="366" y1="200" x2="468" y2="200"/>
+  <text class="name" font-size="11.5" x="417" y="219" text-anchor="middle">Schedule</text>
+  <text class="role" x="417" y="235" text-anchor="middle">Set by the user</text>
+
+  <!-- actors -->
+  <rect class="node" x="30" y="117" width="110" height="58" rx="10"/>
+  <text class="name" x="85" y="142" text-anchor="middle">Run</text>
+  <text class="role" x="85" y="159" text-anchor="middle">The agent loop</text>
+
+  <rect class="node-focus" x="556" y="117" width="134" height="58" rx="10"/>
+  <text class="name-accent" x="623" y="142" text-anchor="middle">Scheduler</text>
+  <text class="role" x="623" y="159" text-anchor="middle">Background service</text>
+
+  <rect class="panel" x="282" y="296" width="138" height="56" rx="10"/>
+  <text class="name" x="351" y="320" text-anchor="middle">Event inbox</text>
+  <text class="role" x="351" y="337" text-anchor="middle">Database table</text>
+
+  <!-- flows: accent = the loop this figure explains, ink = hand-off back -->
+  <path class="flow-accent" d="M146,146 H202" marker-end="url(#head-accent)"/>
+  <text class="step" x="174" y="122" text-anchor="middle">1. Set</text>
+  <text class="step" x="174" y="135" text-anchor="middle">a timer</text>
+
+  <path class="flow-accent" d="M498,146 H548" marker-end="url(#head-accent)"/>
+  <text class="step" x="523" y="122" text-anchor="middle">2. Find</text>
+  <text class="step" x="523" y="135" text-anchor="middle">what’s due</text>
+
+  <path class="flow-accent" d="M623,181 V314 Q623,324 613,324 H428" marker-end="url(#head-accent)"/>
+  <text class="step" x="520" y="315" text-anchor="middle">3. Add an event</text>
+
+  <path class="flow" d="M276,324 H95 Q85,324 85,314 V183" marker-end="url(#head)"/>
+  <text class="step-ink" x="180" y="315" text-anchor="middle">4. Start the run</text>
+</svg>

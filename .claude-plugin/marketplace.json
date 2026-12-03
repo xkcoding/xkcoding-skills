@@ -37,7 +37,8 @@
       "source": "./",
       "strict": false,
       "skills": [
-        "./dark-luxury-editorial"
+        "./dark-luxury-editorial",
+        "./editorial-diagram"
       ]
     },
     {

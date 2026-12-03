@@ -9,6 +9,7 @@
 | [desktop-kit](desktop-kit/) | 将任意 Web App 打包为 macOS 桌面客户端 | MVP |
 | [session-insights](session-insights/) | 分析 Claude Code 会话数据，生成 Mermaid 图表洞察报告（支持并行分析） | Stable |
 | [md-image-rehost](md-image-rehost/) | 抽取 Markdown 里的图片，压缩后转存到自有阿里云 OSS/CDN 并替换链接 | Stable |
+| [editorial-diagram](editorial-diagram/) | 暖调编辑风示意图（白底、米色面板、单一橙色强调），SVG + @2x PNG | New |
 | [skill-craft](skill-craft/) | 写 skill，以及诊断、改造、体检写坏的 skill 和 prompt | Stable |
 | [autoresearch](autoresearch/) | 把一个可度量的目标交给会话之外的循环：每轮一个无状态 agent，打分器决定留下还是 revert，一份报告看全部轮次 | MVP |
 | [dispatch:codex](dispatch/) | 把已 propose 的 OpenSpec change 派发给 codex：每个 change 一条 herdr worktree lane，进度由 OpenSpec 管，调度者验收后开评审请求（PR / MR，不绑定 GitHub） | MVP |
@@ -49,7 +50,7 @@
 |------|------|-------------|
 | **dev-skills** | 开发技能 — 打包、构建、脚手架、资产处理 | [desktop-kit](desktop-kit/)、[agent-team-setup](agent-team-setup/)、[md-image-rehost](md-image-rehost/) |
 | **productivity-skills** | 效能技能 — 洞察、复盘、工作流优化 | [session-insights](session-insights/)、[skill-craft](skill-craft/) |
-| **design-skills** | 设计与编辑技能 — 视觉美学、内容转网页 | [dark-luxury-editorial](dark-luxury-editorial/) |
+| **design-skills** | 设计与编辑技能 — 视觉美学、内容转网页 | [dark-luxury-editorial](dark-luxury-editorial/)、[editorial-diagram](editorial-diagram/) |
 | **autoresearch** | 自驱研究 — 会话之外的多轮改进循环，打分器驱动 | [autoresearch](autoresearch/) |
 | **dispatch** | 派发技能 — 把 OpenSpec change 交给外部 agent 在隔离 worktree 里执行 | [codex](dispatch/)（`/dispatch:codex`）、[omp](dispatch/)（`/dispatch:omp`） |
 
@@ -133,6 +134,12 @@ xkcoding-skills/
 ├── dark-luxury-editorial/       # Skill: 暗黑奢华杂志风网页
 │   ├── SKILL.md
 │   └── references/              # 8 个分主题文档
+│
+├── editorial-diagram/           # Skill: 暖调编辑风示意图
+│   ├── SKILL.md
+│   ├── assets/                  # template.svg（样式表 + 箭头）
+│   ├── references/              # components.md（组件写法）
+│   └── examples/                # 复刻校准图 + 中文示例
 │
 ├── md-image-rehost/             # Skill: Markdown 图片转存阿里云 OSS/CDN
 │   ├── README.md                # Skill 详细文档
