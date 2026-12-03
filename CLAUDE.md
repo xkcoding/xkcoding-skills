@@ -50,7 +50,7 @@
 
 ### md-image-rehost（Stable）
 
-抽取 Markdown 里的图片，sharp 压缩后转存到自有阿里云 OSS/CDN（ali-oss），就地替换链接。远程外链 + 本地图默认都传；GIF 取首帧（适配 OSS 原图保护样式）；对象键镜像源文件位置。**唯一依赖 Node.js 的 skill**，首次需 `npm install`（`node_modules/` 已 gitignore）。
+抽取 Markdown 里的图片，sharp 压缩后转存到自有阿里云 OSS/CDN（ali-oss），就地替换链接。远程外链 + 本地图默认都传；GIF 默认取首帧（适配 OSS 原图保护样式），`--keep-gif` 原样上传走直链保留动画；`--lossless` 出无损 WebP；对象键镜像源文件位置。**唯一依赖 Node.js 的 skill**，首次需 `npm install`（`node_modules/` 已 gitignore）。
 
 **结构**：
 - `md-image-rehost/SKILL.md` — Agent 指令，含 OSS 环境变量约定、key 方案、GIF/样式注意事项

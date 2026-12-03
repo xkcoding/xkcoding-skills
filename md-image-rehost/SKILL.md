@@ -95,7 +95,9 @@ Options:
 | `--max-width N` | off | downscale images wider than N px |
 | `--quality Q` | `80` | encoder quality 0–100 |
 | `--format webp\|jpeg\|png` | `webp` | output format |
-| `--animated` | off | keep GIF animation (animated WebP) — see caveat |
+| `--lossless` | off | lossless WebP — for diagrams, screenshots and line art it is usually *smaller* than q80 and keeps text crisp |
+| `--keep-gif` | off | upload GIFs byte-for-byte (animation intact) and link them **without** the style — see caveat |
+| `--animated` | off | keep GIF animation as animated WebP — see caveat |
 | `--skip-local` | off | leave on-disk/relative-path images untouched (by default they're uploaded too) |
 | `--dry-run` | off | report what would change, upload nothing, don't rewrite |
 
@@ -141,6 +143,16 @@ the URL working instead of returning 400.
 Only pass `--animated` if the target CDN serves the object **without** a
 flattening style (no 原图保护, or a style that preserves frames). If unsure,
 leave it off — a working static image beats a broken animated one.
+
+To keep animation on a bucket with 原图保护, exclude the `.gif` suffix from
+protection (OSS console → bucket → 数据处理 → 图片处理 → 访问设置 → 原图保护:
+both 原图保护后缀 and any 原图保护规则 must not match `.gif`), then pass
+`--keep-gif`: GIFs are uploaded unchanged and linked by their raw URL, while
+every other image still goes through the style. Verify with `curl` that the raw
+`.gif` URL returns 200 before relying on it — a 403 means `.gif` is still
+protected. Observed on Aliyun OSS, 2026-12: with protection on, a style turns a
+GIF into a single-frame JPEG and rejects animated WebP with `BadWebPImage`, so
+`--keep-gif` is the only way to serve animation there.
 
 ## Verifying
 
