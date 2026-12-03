@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **project-dossier**：把做完或交接的项目沉淀成个人知识库里的项目档案。交互式选择素材来源（代码仓库、文档、录音、会议纪要、笔记、AI 项目记忆），分来源挖素材，从第一性原理找到项目替代的原始判断，按卷宗结构（摘要卡、案例主文、决策卷、实验卷、事故卷、设计考古、反思与方向、简历与面试、附录）出稿配图，拆出简历成就并汇入跨项目成就总表
+  - `scripts/git_archaeology.py`：提交量、作者、按月分布、tag、标识符首次出现（只扫已跟踪的文件），可选只算当前分支或所有分支
+  - `scripts/check_dossier.py`：格式自检（日期写法、百分点、内部链接、写作元说明、跨篇裸编号、被替换叫法的残留、批次号前缀）
+
 ### Removed
 
 - **BREAKING** — **dispatch:pi**：`/dispatch:pi` 与引擎里的 pi 执行者删除，由 `/dispatch:omp` 取代。已经派发的 pi lane 在 `status` 里显示为 `unknown_executor`，巡检不再向它们发送任何输入：进到 `<repo>.lanes/<change>/` 原地 `/opsx:apply` 收尾，或移除 worktree 后用 `/dispatch:omp` 重新派发
