@@ -1,0 +1,47 @@
+{
+  "fps": 20,
+  "initial": {"grp-pending": {"height": 34}},
+  "steps": {"1": ["lb-1"], "2": ["lb-2"], "3": ["lb-3"], "4": ["lb-4"]},
+  "ambient": [{"do": "wait", "id": "ask-514"}],
+  "beats": [
+    {"note": "osmosis 每小时提 PR：#512、#513 先后进入待 review 队列", "dur": 5.2, "step": 1, "actions": [
+      {"do": "focus", "id": "n-src"},
+      {"do": "flow", "id": "e-src"},
+      {"do": "packet", "route": "M158,129 H190 Q200,129 200,139 V198 Q200,208 210,208 H222", "label": "#512", "at": 0.7, "dur": 0.8},
+      {"do": "appear", "id": "row-512", "from": "above", "at": 1.8, "dur": 0.4},
+      {"do": "tween", "id": "grp-pending", "to": {"height": 68}, "at": 1.8, "dur": 0.4},
+      {"do": "packet", "route": "M158,129 H190 Q200,129 200,139 V232 Q200,242 210,242 H222", "label": "#513", "at": 2.5, "dur": 0.8},
+      {"do": "appear", "id": "row-513", "from": "above", "at": 3.6, "dur": 0.4},
+      {"do": "tween", "id": "grp-pending", "to": {"height": 102}, "at": 3.6, "dur": 0.4}
+    ]},
+    {"note": "skill 拉取三个待合并的 PR，逐个读一遍", "dur": 3.2, "step": 2, "actions": [
+      {"do": "focus", "id": "n-skill"},
+      {"do": "flow", "id": "e-pull"},
+      {"do": "packet", "path": "e-pull", "at": 0.7, "dur": 0.8},
+      {"do": "scan", "ids": ["row-511", "row-512", "row-513"], "at": 1.8, "dur": 1.2}
+    ]},
+    {"note": "逐个 squash-merge：状态翻成已合并，剪藏落进 Clippings，计数加一", "dur": 6.5, "step": 3, "actions": [
+      {"do": "flow", "id": "e-merge"},
+      {"do": "flip", "id": "st-511", "text": "已合并", "class": "status-off", "at": 0.2, "dur": 0.4},
+      {"do": "flip", "id": "src-511", "class": "cell-muted", "at": 0.2, "dur": 0.4},
+      {"do": "packet", "path": "e-merge", "label": "剪藏", "at": 0.7, "dur": 0.8},
+      {"do": "flip", "id": "clip-count", "text": "新剪藏 1 篇，未处理", "at": 1.8, "dur": 0.4},
+      {"do": "flip", "id": "st-512", "text": "已合并", "class": "status-off", "at": 2.0, "dur": 0.4},
+      {"do": "flip", "id": "src-512", "class": "cell-muted", "at": 2.0, "dur": 0.4},
+      {"do": "packet", "path": "e-merge", "label": "剪藏", "at": 2.5, "dur": 0.8},
+      {"do": "flip", "id": "clip-count", "text": "新剪藏 2 篇，未处理", "at": 3.6, "dur": 0.4},
+      {"do": "flip", "id": "st-513", "text": "已合并", "class": "status-off", "at": 3.8, "dur": 0.4},
+      {"do": "flip", "id": "src-513", "class": "cell-muted", "at": 3.8, "dur": 0.4},
+      {"do": "packet", "path": "e-merge", "label": "剪藏", "at": 4.3, "dur": 0.8},
+      {"do": "flip", "id": "clip-count", "text": "新剪藏 3 篇，未处理", "at": 5.4, "dur": 0.4}
+    ]},
+    {"note": "本轮精选交给你", "dur": 2.6, "step": 4, "actions": [
+      {"do": "focus", "id": "n-clip"},
+      {"do": "flow", "id": "e-pick"},
+      {"do": "packet", "path": "e-pick", "at": 0.4, "dur": 0.8},
+      {"do": "focus", "id": "n-you", "at": 1.2, "dur": 0.8}
+    ]}
+  ],
+  "hold": 1.5,
+  "reset": 0.8
+}

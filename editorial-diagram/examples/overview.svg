@@ -70,55 +70,69 @@
   <text class="lane-head" x="610" y="50" text-anchor="middle">运行产出什么</text>
 
   <!-- lane 1 -->
-  <rect class="node" x="45" y="72" width="110" height="54" rx="10"/>
-  <text class="name" x="100" y="95" text-anchor="middle">定时器</text>
-  <text class="role" x="100" y="112" text-anchor="middle">到点才触发</text>
+  <g id="n-timer">
+    <rect class="node" x="45" y="72" width="110" height="54" rx="10"/>
+    <text class="name" x="100" y="95" text-anchor="middle">定时器</text>
+    <text class="role" x="100" y="112" text-anchor="middle">到点才触发</text>
+  </g>
 
-  <rect class="halo" x="40" y="165" width="120" height="68" rx="14"/>
-  <rect class="node-active" x="45" y="170" width="110" height="58" rx="10"/>
-  <text class="name-accent" x="100" y="195" text-anchor="middle">事件收件箱</text>
-  <text class="role" x="100" y="213" text-anchor="middle">按会话路由</text>
+  <g id="n-inbox">
+    <rect id="inbox-halo" class="halo" x="40" y="165" width="120" height="68" rx="14"/>
+    <rect id="inbox-rect" class="node-active" x="45" y="170" width="110" height="58" rx="10"/>
+    <text id="inbox-name" class="name-accent" x="100" y="195" text-anchor="middle">事件收件箱</text>
+    <text class="role" x="100" y="213" text-anchor="middle">按会话路由</text>
+  </g>
 
   <!-- lane 2 -->
-  <rect class="node" x="280" y="140" width="150" height="58" rx="10"/>
-  <text class="name" x="355" y="165" text-anchor="middle">一次运行</text>
-  <text class="role" x="355" y="183" text-anchor="middle">在某个会话里</text>
+  <g id="n-run">
+    <rect class="node" x="280" y="140" width="150" height="58" rx="10"/>
+    <text class="name" x="355" y="165" text-anchor="middle">一次运行</text>
+    <text class="role" x="355" y="183" text-anchor="middle">在某个会话里</text>
+  </g>
 
-  <rect class="node" x="230" y="238" width="120" height="44" rx="10"/>
-  <text class="name" x="290" y="265" text-anchor="middle">记忆</text>
-  <rect class="node" x="370" y="238" width="120" height="44" rx="10"/>
-  <text class="name" x="430" y="265" text-anchor="middle">权限</text>
+  <g id="n-memory">
+    <rect class="node" x="230" y="238" width="120" height="44" rx="10"/>
+    <text class="name" x="290" y="265" text-anchor="middle">记忆</text>
+  </g>
+  <g id="n-perms">
+    <rect class="node" x="370" y="238" width="120" height="44" rx="10"/>
+    <text class="name" x="430" y="265" text-anchor="middle">权限</text>
+  </g>
 
   <!-- lane 3 -->
-  <rect class="node" x="550" y="140" width="120" height="58" rx="10"/>
-  <text class="name" x="610" y="165" text-anchor="middle">发件箱</text>
-  <text class="role" x="610" y="183" text-anchor="middle">发送工具</text>
+  <g id="n-outbox">
+    <rect class="node" x="550" y="140" width="120" height="58" rx="10"/>
+    <text class="name" x="610" y="165" text-anchor="middle">发件箱</text>
+    <text class="role" x="610" y="183" text-anchor="middle">发送工具</text>
+  </g>
 
   <!-- user -->
-  <circle class="glyph" cx="732" cy="155" r="8"/>
-  <path class="glyph" d="M718,187 Q718,167 732,167 Q746,167 746,187 Z"/>
-  <text class="name" x="732" y="205" text-anchor="middle">你</text>
+  <g id="n-you">
+    <circle class="glyph" cx="732" cy="155" r="8"/>
+    <path class="glyph" d="M718,187 Q718,167 732,167 Q746,167 746,187 Z"/>
+    <text class="name" x="732" y="205" text-anchor="middle">你</text>
+  </g>
 
   <!-- flows -->
-  <path class="flow" d="M100,132 V157" marker-end="url(#head)"/>
-  <text class="step-ink" x="106" y="149">稍后触发</text>
+  <path id="e-fire" class="flow" d="M100,132 V157" marker-end="url(#head)"/>
+  <text id="lb-fire" class="step-ink" x="106" y="149">稍后触发</text>
 
-  <path class="flow-accent" d="M166,199 H272" marker-end="url(#head-accent)"/>
-  <text class="step" x="219" y="188" text-anchor="middle">启动或恢复</text>
+  <path id="e-start" class="flow-accent" d="M166,199 H272" marker-end="url(#head-accent)"/>
+  <text id="lb-start" class="step" x="219" y="188" text-anchor="middle">启动或恢复</text>
 
-  <path class="flow" d="M355,134 V109 Q355,99 345,99 H163" marker-end="url(#head)"/>
-  <text class="step-ink" x="258" y="91" text-anchor="middle">设一个跟进</text>
+  <path id="e-follow" class="flow" d="M355,134 V109 Q355,99 345,99 H163" marker-end="url(#head)"/>
+  <text id="lb-follow" class="step-ink" x="258" y="91" text-anchor="middle">设一个跟进</text>
 
-  <path class="flow" d="M300,206 V230" marker-start="url(#head)" marker-end="url(#head)"/>
-  <text class="step-ink" x="294" y="222" text-anchor="end">读取、写回</text>
-  <path class="flow" d="M420,204 V230" marker-end="url(#head)"/>
-  <text class="step-ink" x="426" y="222">每次调用都检查</text>
+  <path id="e-mem" class="flow" d="M300,206 V230" marker-start="url(#head)" marker-end="url(#head)"/>
+  <text id="lb-mem" class="step-ink" x="294" y="222" text-anchor="end">读取、写回</text>
+  <path id="e-perm" class="flow" d="M420,204 V230" marker-end="url(#head)"/>
+  <text id="lb-perm" class="step-ink" x="426" y="222">每次调用都检查</text>
 
-  <path class="flow-accent" d="M436,169 H542" marker-end="url(#head-accent)"/>
-  <text class="step" x="489" y="158" text-anchor="middle">发出，或不说</text>
+  <path id="e-send" class="flow-accent" d="M436,169 H542" marker-end="url(#head-accent)"/>
+  <text id="lb-send" class="step" x="489" y="158" text-anchor="middle">发出，或不说</text>
 
-  <path class="flow-accent" d="M676,169 H712" marker-end="url(#head-accent)"/>
+  <path id="e-deliver" class="flow-accent" d="M676,169 H712" marker-end="url(#head-accent)"/>
 
-  <path class="flow" d="M732,213 V306 Q732,316 722,316 H110 Q100,316 100,306 V241" marker-end="url(#head)"/>
-  <text class="step-ink" x="416" y="309" text-anchor="middle">回复，以事件的形式回来</text>
+  <path id="e-answer" class="flow" d="M732,213 V306 Q732,316 722,316 H110 Q100,316 100,306 V241" marker-end="url(#head)"/>
+  <text id="lb-answer" class="step-ink" x="416" y="309" text-anchor="middle">回复，以事件的形式回来</text>
 </svg>

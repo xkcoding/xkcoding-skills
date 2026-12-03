@@ -48,7 +48,9 @@
     .big         { font-size: 16px; font-weight: 700; fill: #d55e00; }
     .callout     { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
     .glyph       { fill: #1f1f1e; }
+    .glyph-active { fill: #b85205; }
     .glyph-line  { fill: none; stroke: #d55e00; stroke-width: 2; stroke-linecap: round; }
+    .dot         { fill: #d55e00; }
   </style>
   <defs>
     <!-- size in user space: the head stays the same whatever the stroke width -->
