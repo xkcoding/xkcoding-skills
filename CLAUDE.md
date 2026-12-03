@@ -58,6 +58,17 @@
 - `project-dossier/scripts/git_archaeology.py` — git 考古统计（纯标准库）
 - `project-dossier/scripts/check_dossier.py` — 档案格式自检（纯标准库），只补查格式，不代替通读
 
+### editorial-diagram（New）
+
+暖调编辑风示意图：白底、米色面板、单一橙色强调、无衬线字、圆角卡片、用真实样例行代替空框，风格取自 Anthropic《Building always-on agents》配图。SVG 只用内嵌样式表上色（不用 `var()`），@2x PNG 由 `rsvg-convert`（librsvg）渲染；第一次画图前由脚本检查渲染器和 Inter 字体，缺了只问不装。
+
+**结构**：
+- `editorial-diagram/SKILL.md` — 六条风格原则、色板（像素取色）、字号尺寸、流程（渲染后必须看图）
+- `editorial-diagram/scripts/preflight.sh` — 第一次画图前的检查：`rsvg-convert` 在不在、渲染器能不能用上 Inter（实际渲染比对，不信 `fc-match`）
+- `editorial-diagram/assets/template.svg` — 唯一定义颜色的样式表 + 箭头 marker
+- `editorial-diagram/references/components.md` — 节点、表格面板、票据卡片、泳道、连线、图表、图例的写法
+- `editorial-diagram/examples/` — `timers.svg`（照原图复刻，用于校准）、`osmosis-sync.svg`、`overview.svg`（中文示例）
+
 ### md-image-rehost（Stable）
 
 抽取 Markdown 里的图片，sharp 压缩后转存到自有阿里云 OSS/CDN（ali-oss），就地替换链接。远程外链 + 本地图默认都传；GIF 默认取首帧（适配 OSS 原图保护样式），`--keep-gif` 原样上传走直链保留动画；`--lossless` 出无损 WebP；对象键镜像源文件位置。**唯一依赖 Node.js 的 skill**，首次需 `npm install`（`node_modules/` 已 gitignore）。

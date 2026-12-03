@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 776 350">
+  <!-- Chinese example: system overview with swimlanes, an active node with halo, and a long return line. -->
+  <style>
+    text { font-family: 'Inter', 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif; fill: #1f1f1e; }
+
+    /* surfaces */
+    .bg          { fill: #ffffff; }
+    .panel       { fill: #f1efe8; }
+    .node        { fill: #ffffff; stroke: #1f1f1e; stroke-width: 2; }
+    .node-focus  { fill: #ffffff; stroke: #d55e00; stroke-width: 2; }
+    .node-active { fill: #fdf1e8; stroke: #d55e00; stroke-width: 2; }
+    .halo        { fill: #f3cfb3; opacity: 0.55; }
+    .node-muted  { fill: #ffffff; stroke: #dddbd2; stroke-width: 2; }
+    .row         { fill: #ffffff; stroke: #dddbd2; stroke-width: 1.5; }
+    .row-muted   { fill: #faf9f5; stroke: #dddbd2; stroke-width: 1.5; }
+    .row-gone    { fill: none; stroke: #9c9a92; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .group-focus { fill: #ffffff; stroke: #d55e00; stroke-width: 2; }
+    .group-ask   { fill: #ffffff; stroke: #d55e00; stroke-width: 2; stroke-dasharray: 6 4; }
+    .divider     { stroke: #e9e7df; stroke-width: 1.5; }
+    .perforation { stroke: #9c9a92; stroke-width: 1; stroke-dasharray: 3 3; }
+    .area        { fill: #fcefe5; }
+
+    /* lines */
+    .flow        { fill: none; stroke: #1f1f1e; stroke-width: 2; }
+    .flow-accent { fill: none; stroke: #d55e00; stroke-width: 2.5; }
+    .flow-async  { fill: none; stroke: #1f1f1e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .flow-wake   { fill: none; stroke: #d55e00; stroke-width: 2; stroke-dasharray: 6 5; }
+    .guide       { fill: none; stroke: #9c9a92; stroke-width: 1.2; stroke-dasharray: 4 4; }
+
+    /* text roles */
+    .name        { font-size: 13px; font-weight: 700; }
+    .name-accent { font-size: 13px; font-weight: 700; fill: #d55e00; }
+    .name-muted  { font-size: 13px; font-weight: 700; fill: #666664; }
+    .role        { font-size: 11px; fill: #666664; }
+    .panel-title { font-size: 13px; font-weight: 700; fill: #d55e00; }
+    .panel-type  { font-size: 11px; fill: #666664; }
+    .col-head    { font-size: 11px; font-weight: 700; fill: #55554f; }
+    .lane-head   { font-size: 11.5px; font-weight: 700; }
+    .cell        { font-size: 11px; }
+    .cell-muted  { font-size: 11px; fill: #666664; }
+    .cell-faint  { font-size: 11px; fill: #9c9a92; }
+    .status-on   { font-size: 11px; font-weight: 700; fill: #d55e00; }
+    .status-off  { font-size: 11px; fill: #9c9a92; }
+    .step        { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
+    .step-ink    { font-size: 10.5px; font-weight: 700; fill: #1f1f1e; }
+    .note        { font-size: 10px; fill: #666664; }
+    .big         { font-size: 16px; font-weight: 700; fill: #d55e00; }
+    .callout     { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
+    .glyph       { fill: #1f1f1e; }
+    .glyph-line  { fill: none; stroke: #d55e00; stroke-width: 2; stroke-linecap: round; }
+  </style>
+  <defs>
+    <!-- size in user space: the head stays the same whatever the stroke width -->
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f1f1e"/>
+    </marker>
+    <marker id="head-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d55e00"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="100%" height="100%"/>
+
+  <!-- lanes -->
+  <rect class="panel" x="24" y="24" width="152" height="272" rx="10"/>
+  <text class="lane-head" x="100" y="50" text-anchor="middle">什么会启动一次运行</text>
+  <rect class="panel" x="190" y="24" width="330" height="272" rx="10"/>
+  <text class="lane-head" x="355" y="50" text-anchor="middle">运行时用到什么</text>
+  <rect class="panel" x="534" y="24" width="152" height="272" rx="10"/>
+  <text class="lane-head" x="610" y="50" text-anchor="middle">运行产出什么</text>
+
+  <!-- lane 1 -->
+  <rect class="node" x="45" y="72" width="110" height="54" rx="10"/>
+  <text class="name" x="100" y="95" text-anchor="middle">定时器</text>
+  <text class="role" x="100" y="112" text-anchor="middle">到点才触发</text>
+
+  <rect class="halo" x="40" y="165" width="120" height="68" rx="14"/>
+  <rect class="node-active" x="45" y="170" width="110" height="58" rx="10"/>
+  <text class="name-accent" x="100" y="195" text-anchor="middle">事件收件箱</text>
+  <text class="role" x="100" y="213" text-anchor="middle">按会话路由</text>
+
+  <!-- lane 2 -->
+  <rect class="node" x="280" y="140" width="150" height="58" rx="10"/>
+  <text class="name" x="355" y="165" text-anchor="middle">一次运行</text>
+  <text class="role" x="355" y="183" text-anchor="middle">在某个会话里</text>
+
+  <rect class="node" x="230" y="238" width="120" height="44" rx="10"/>
+  <text class="name" x="290" y="265" text-anchor="middle">记忆</text>
+  <rect class="node" x="370" y="238" width="120" height="44" rx="10"/>
+  <text class="name" x="430" y="265" text-anchor="middle">权限</text>
+
+  <!-- lane 3 -->
+  <rect class="node" x="550" y="140" width="120" height="58" rx="10"/>
+  <text class="name" x="610" y="165" text-anchor="middle">发件箱</text>
+  <text class="role" x="610" y="183" text-anchor="middle">发送工具</text>
+
+  <!-- user -->
+  <circle class="glyph" cx="732" cy="155" r="8"/>
+  <path class="glyph" d="M718,187 Q718,167 732,167 Q746,167 746,187 Z"/>
+  <text class="name" x="732" y="205" text-anchor="middle">你</text>
+
+  <!-- flows -->
+  <path class="flow" d="M100,132 V157" marker-end="url(#head)"/>
+  <text class="step-ink" x="106" y="149">稍后触发</text>
+
+  <path class="flow-accent" d="M166,199 H272" marker-end="url(#head-accent)"/>
+  <text class="step" x="219" y="188" text-anchor="middle">启动或恢复</text>
+
+  <path class="flow" d="M355,134 V109 Q355,99 345,99 H163" marker-end="url(#head)"/>
+  <text class="step-ink" x="258" y="91" text-anchor="middle">设一个跟进</text>
+
+  <path class="flow" d="M300,206 V230" marker-start="url(#head)" marker-end="url(#head)"/>
+  <text class="step-ink" x="294" y="222" text-anchor="end">读取、写回</text>
+  <path class="flow" d="M420,204 V230" marker-end="url(#head)"/>
+  <text class="step-ink" x="426" y="222">每次调用都检查</text>
+
+  <path class="flow-accent" d="M436,169 H542" marker-end="url(#head-accent)"/>
+  <text class="step" x="489" y="158" text-anchor="middle">发出，或不说</text>
+
+  <path class="flow-accent" d="M676,169 H712" marker-end="url(#head-accent)"/>
+
+  <path class="flow" d="M732,213 V306 Q732,316 722,316 H110 Q100,316 100,306 V241" marker-end="url(#head)"/>
+  <text class="step-ink" x="416" y="309" text-anchor="middle">回复，以事件的形式回来</text>
+</svg>

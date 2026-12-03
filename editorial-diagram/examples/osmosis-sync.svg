@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 420">
+  <!-- Chinese example: the osmosis daily-briefing sync, drawn in this style. -->
+  <style>
+    text { font-family: 'Inter', 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif; fill: #1f1f1e; }
+
+    /* surfaces */
+    .bg          { fill: #ffffff; }
+    .panel       { fill: #f1efe8; }
+    .node        { fill: #ffffff; stroke: #1f1f1e; stroke-width: 2; }
+    .node-focus  { fill: #ffffff; stroke: #d55e00; stroke-width: 2; }
+    .node-active { fill: #fdf1e8; stroke: #d55e00; stroke-width: 2; }
+    .halo        { fill: #f3cfb3; opacity: 0.55; }
+    .node-muted  { fill: #ffffff; stroke: #dddbd2; stroke-width: 2; }
+    .row         { fill: #ffffff; stroke: #dddbd2; stroke-width: 1.5; }
+    .row-muted   { fill: #faf9f5; stroke: #dddbd2; stroke-width: 1.5; }
+    .row-gone    { fill: none; stroke: #9c9a92; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .group-focus { fill: #ffffff; stroke: #d55e00; stroke-width: 2; }
+    .group-ask   { fill: #ffffff; stroke: #d55e00; stroke-width: 2; stroke-dasharray: 6 4; }
+    .divider     { stroke: #e9e7df; stroke-width: 1.5; }
+    .perforation { stroke: #9c9a92; stroke-width: 1; stroke-dasharray: 3 3; }
+    .area        { fill: #fcefe5; }
+
+    /* lines */
+    .flow        { fill: none; stroke: #1f1f1e; stroke-width: 2; }
+    .flow-accent { fill: none; stroke: #d55e00; stroke-width: 2.5; }
+    .flow-async  { fill: none; stroke: #1f1f1e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .flow-wake   { fill: none; stroke: #d55e00; stroke-width: 2; stroke-dasharray: 6 5; }
+    .guide       { fill: none; stroke: #9c9a92; stroke-width: 1.2; stroke-dasharray: 4 4; }
+
+    /* text roles */
+    .name        { font-size: 13px; font-weight: 700; }
+    .name-accent { font-size: 13px; font-weight: 700; fill: #d55e00; }
+    .name-muted  { font-size: 13px; font-weight: 700; fill: #666664; }
+    .role        { font-size: 11px; fill: #666664; }
+    .panel-title { font-size: 13px; font-weight: 700; fill: #d55e00; }
+    .panel-type  { font-size: 11px; fill: #666664; }
+    .col-head    { font-size: 11px; font-weight: 700; fill: #55554f; }
+    .lane-head   { font-size: 11.5px; font-weight: 700; }
+    .cell        { font-size: 11px; }
+    .cell-muted  { font-size: 11px; fill: #666664; }
+    .cell-faint  { font-size: 11px; fill: #9c9a92; }
+    .status-on   { font-size: 11px; font-weight: 700; fill: #d55e00; }
+    .status-off  { font-size: 11px; fill: #9c9a92; }
+    .step        { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
+    .step-ink    { font-size: 10.5px; font-weight: 700; fill: #1f1f1e; }
+    .note        { font-size: 10px; fill: #666664; }
+    .big         { font-size: 16px; font-weight: 700; fill: #d55e00; }
+    .callout     { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
+    .glyph       { fill: #1f1f1e; }
+    .glyph-line  { fill: none; stroke: #d55e00; stroke-width: 2; stroke-linecap: round; }
+  </style>
+  <defs>
+    <!-- size in user space: the head stays the same whatever the stroke width -->
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f1f1e"/>
+    </marker>
+    <marker id="head-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d55e00"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="100%" height="100%"/>
+
+  <!-- source -->
+  <rect class="node" x="24" y="100" width="134" height="58" rx="10"/>
+  <text class="name" x="91" y="125" text-anchor="middle">osmosis</text>
+  <text class="role" x="91" y="143" text-anchor="middle">GitHub Actions</text>
+
+  <!-- the queue this figure is about -->
+  <rect class="panel" x="214" y="40" width="318" height="300" rx="12"/>
+  <text x="234" y="68"><tspan class="panel-title">auto-sync PR</tspan><tspan class="panel-type" dx="10">待 review 队列</tspan></text>
+  <text class="col-head" x="246" y="96">PR</text>
+  <text class="col-head" x="300" y="96">来源</text>
+  <text class="col-head" x="500" y="96" text-anchor="end">状态</text>
+
+  <rect class="row-muted" x="230" y="108" width="286" height="34" rx="7"/>
+  <text class="cell-faint" x="246" y="130">#510</text>
+  <text class="cell-muted" x="300" y="130">橘鸦 AI 早报</text>
+  <text class="status-off" x="500" y="130" text-anchor="end">已合并</text>
+
+  <rect class="group-focus" x="230" y="152" width="286" height="102" rx="7"/>
+  <text class="cell-muted" x="246" y="174">#511</text>
+  <text class="cell" x="300" y="174">橘鸦 AI 早报</text>
+  <text class="status-on" x="500" y="174" text-anchor="end">待合并</text>
+  <line class="divider" x1="246" y1="186" x2="500" y2="186"/>
+  <text class="cell-muted" x="246" y="208">#512</text>
+  <text class="cell" x="300" y="208">AI HOT</text>
+  <text class="status-on" x="500" y="208" text-anchor="end">待合并</text>
+  <line class="divider" x1="246" y1="220" x2="500" y2="220"/>
+  <text class="cell-muted" x="246" y="242">#513</text>
+  <text class="cell" x="300" y="242">AI HOT</text>
+  <text class="status-on" x="500" y="242" text-anchor="end">待合并</text>
+
+  <text class="callout" x="230" y="282">有异常时</text>
+  <rect class="group-ask" x="230" y="290" width="286" height="34" rx="7"/>
+  <text class="cell-muted" x="246" y="312">#514</text>
+  <text class="cell" x="300" y="312">改了既有文件</text>
+  <text class="status-on" x="500" y="312" text-anchor="end">逐个确认</text>
+
+  <!-- consumer -->
+  <rect class="node-focus" x="592" y="100" width="176" height="58" rx="10"/>
+  <text class="name-accent" x="680" y="125" text-anchor="middle">/osmosis-news-sync</text>
+  <text class="role" x="680" y="143" text-anchor="middle">Claude Code skill</text>
+
+  <rect class="panel" x="592" y="236" width="176" height="58" rx="10"/>
+  <text class="name" x="680" y="261" text-anchor="middle">00_Inbox/Clippings</text>
+  <text class="role" x="680" y="279" text-anchor="middle">新剪藏，未处理</text>
+
+  <!-- the reader -->
+  <circle class="glyph" cx="680" cy="352" r="8"/>
+  <path class="glyph" d="M666,384 Q666,364 680,364 Q694,364 694,384 Z"/>
+  <text class="name" x="680" y="402" text-anchor="middle">你</text>
+
+  <!-- flows -->
+  <path class="flow-accent" d="M164,129 H206" marker-end="url(#head-accent)"/>
+  <text class="step" x="185" y="106" text-anchor="middle">1. 每小时</text>
+  <text class="step" x="185" y="119" text-anchor="middle">提 PR</text>
+
+  <path class="flow-accent" d="M538,129 H584" marker-end="url(#head-accent)"/>
+  <text class="step" x="562" y="106" text-anchor="middle">2. 拉取</text>
+  <text class="step" x="562" y="119" text-anchor="middle">待 review</text>
+
+  <path class="flow-accent" d="M680,164 V228" marker-end="url(#head-accent)"/>
+  <text class="step" x="690" y="200">3. squash-merge</text>
+  <text class="step" x="690" y="213">后拉到本地</text>
+
+  <path class="flow" d="M680,300 V334" marker-end="url(#head)"/>
+  <text class="step-ink" x="690" y="322">4. 本轮精选</text>
+</svg>
