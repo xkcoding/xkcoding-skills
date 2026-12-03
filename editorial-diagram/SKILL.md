@@ -69,6 +69,24 @@ metadata:
 - 节点之间留 40–60px，用来放步骤标签；画布四周留白至少 24px
 - 估算宽度时，中文 11px 每字约 11px，英文每字符约 6px，另外两边各留 16px 内边距
 
+## 字体（第一次画图前检查一次）
+
+原图的英文字体是 Inter。没装的话也能画，只是会退到 Helvetica Neue，字形窄一些、圆一些。装不装由用户决定，**不要自己动手装**。
+
+```bash
+if { command -v fc-list >/dev/null && fc-list : family | grep -qi '^Inter'; } \
+   || ls "$HOME/Library/Fonts" /Library/Fonts 2>/dev/null | grep -qi '^Inter'; then echo installed
+elif [ -f "$HOME/.config/editorial-diagram/skip-inter" ]; then echo skipped
+else echo missing; fi
+```
+
+- 输出 `installed` 或 `skipped`：直接开始画，不提字体的事。
+- 输出 `missing`：用 AskUserQuestion 问一次，附一句「影响：英文会用 Helvetica Neue，和原图字形略有差别；中文不受影响」。给三个选项：
+  1. **用 Homebrew 装**：`brew install --cask font-inter`（macOS，Inter 4.x，SIL OFL 开源授权，装到 `~/Library/Fonts`）。用户选了才执行。
+  2. **自己装**：给出官网 https://rsms.me/inter/ ，用户装好后告诉你，你再检查一遍。Linux 用发行版的包管理器装 Inter，或者从官网下载。
+  3. **不装，用 Helvetica Neue**：执行 `mkdir -p ~/.config/editorial-diagram && touch ~/.config/editorial-diagram/skip-inter`，以后就不再问了。告诉用户：想重新被问到，删掉这个文件就行。
+- 装完后：有 `fc-cache` 就先跑 `fc-cache -f`，再跑一遍上面的检查。还是 `missing`，说明渲染器看不到这个字体：如实告诉用户，用回退字体继续画，不要反复重装。
+
 ## 流程
 
 1. **先想清楚这张图只讲哪一件事：** 焦点是谁，主线是哪几步。焦点不止一个就拆成几张图。原文 8 张图，每张只讲一个组件。
@@ -86,7 +104,7 @@ main=$(for f in $(find "$HOME/.claude/plugins" -path '*baoyu-diagram/scripts/mai
 bun "$main" <name>.svg -o <name>@2x.png
 ```
 
-找不到的话退而用 `rsvg-convert -z 2 <name>.svg -o <name>@2x.png`。两者底层都是 librsvg：系统没装 Inter 时，英文会落到 Helvetica Neue，中文落到冬青黑体或苹方。
+找不到的话退而用 `rsvg-convert -z 2 <name>.svg -o <name>@2x.png`。两者底层都是 librsvg：没装 Inter 时英文落到 Helvetica Neue（见上面「字体」一节），中文落到冬青黑体或苹方。
 
 ## 技术事实
 
