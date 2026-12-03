@@ -48,6 +48,16 @@
 - `dark-luxury-editorial/SKILL.md` — 入口路由，按任务形态（intent / 已有文本 / 视觉回归 / 素材 / 文案 / 实现 patterns / 产品演进）分流加载 references
 - `dark-luxury-editorial/references/` — 8 个分主题文档：benchmark 视觉基线、brief→site 工作流、intent→行程规划、图片与音频管线、实现 recipes、editorial 文案、failure modes/QA、产品演进
 
+### project-dossier（MVP）
+
+把做完或交接的项目沉淀成个人知识库（默认 second-brain）里可回顾、可引用、可写简历的项目档案。从一个真实项目的档案编写中提炼：写作规则来自用户逐条的纠正，每次新纠正都加进 `references/writing-rules.md`。
+
+**结构**：
+- `project-dossier/SKILL.md` — 七步流程：选来源 → 挖素材 → 找原始判断 → 先样稿再铺开 → 出图 → 写入知识库 → 交付前检查
+- `project-dossier/references/` — `writing-rules.md`（自说明、用词、结构、内容、归属、语气、图、文件）、`templates.md`（各篇骨架与字段）、`sources.md`（各来源挖什么、工具的坑）、`archaeology.md`（设计考古三分类的做法）
+- `project-dossier/scripts/git_archaeology.py` — git 考古统计（纯标准库）
+- `project-dossier/scripts/check_dossier.py` — 档案格式自检（纯标准库），只补查格式，不代替通读
+
 ### md-image-rehost（Stable）
 
 抽取 Markdown 里的图片，sharp 压缩后转存到自有阿里云 OSS/CDN（ali-oss），就地替换链接。远程外链 + 本地图默认都传；GIF 默认取首帧（适配 OSS 原图保护样式），`--keep-gif` 原样上传走直链保留动画；`--lossless` 出无损 WebP；对象键镜像源文件位置。**唯一依赖 Node.js 的 skill**，首次需 `npm install`（`node_modules/` 已 gitignore）。

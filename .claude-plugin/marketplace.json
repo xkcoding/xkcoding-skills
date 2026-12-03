@@ -27,7 +27,8 @@
       "strict": false,
       "skills": [
         "./session-insights",
-        "./skill-craft"
+        "./skill-craft",
+        "./project-dossier"
       ]
     },
     {
