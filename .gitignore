@@ -12,3 +12,7 @@ docs/
 *.png
 __pycache__/
 *.pyc
+
+# editorial-diagram 的动图产物可由 SVG + 时间线复现，不入库
+editorial-diagram/**/*.gif
+editorial-diagram/**/*.mp4

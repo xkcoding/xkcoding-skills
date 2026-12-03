@@ -28,7 +28,7 @@ metadata:
 | 需求 | 找谁 |
 |---|---|
 | 评审、讨论、第二意见 | codex / agy / omp 任选，或同一份 brief 并行发几家。用户点名就按点名的来 |
-| 架构图、流程图、示意图（文字要准、以后要改） | Claude 自己用 open-artifact 画，不找 peer（没有 open-artifact 时见[下文](#claude-自己画图)） |
+| 架构图、流程图、示意图（文字要准、以后要改） | Claude 自己画，不找 peer：给读者讲清一个机制或流程、要暖调编辑风（白底、米色面板、单一橙色）的，用 editorial-diagram（也能出动图）；其余的，或者没装 editorial-diagram 时，用 open-artifact（没有 open-artifact 时见[下文](#claude-自己画图)） |
 | 封面、概念插图 | codex；agy 只在 codex 不可用或用户点名时用 |
 
 omp 没有生图工具。
@@ -77,7 +77,7 @@ brief 和它点名的文件会发给对方的模型服务商。材料里有凭�
 
 ## Claude 自己画图
 
-`doctor` 的 `open_artifact.available` 为真就用它（旧版 baoyu-design 也算）。架构图、流程图这类静态图用它的 `design` 类型，`folder` 指到仓库之外，免得工程文件进仓库。
+讲解型的编辑风示意图交给 editorial-diagram（它自己渲染 PNG，不经过 open-artifact）。其余的图：`doctor` 的 `open_artifact.available` 为真就用它（旧版 baoyu-design 也算），架构图、流程图这类静态图用它的 `design` 类型，`folder` 指到仓库之外，免得工程文件进仓库。
 
 文档要的是 PNG，而 open-artifact 没有给 agent 用的导出：`snapshot` 带编辑器边框，只适合自查。两条路：画板是纯静态 HTML（没有 `{{…}}`、没有 `dc-import`）时，用 headless Chrome 直接截 `project/*.dc.html`；否则把页面链接给用户，由用户 Share → Export。
 

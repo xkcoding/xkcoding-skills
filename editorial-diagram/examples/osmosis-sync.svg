@@ -62,9 +62,11 @@
   <rect class="bg" width="100%" height="100%"/>
 
   <!-- source -->
-  <rect class="node" x="24" y="100" width="134" height="58" rx="10"/>
-  <text class="name" x="91" y="125" text-anchor="middle">osmosis</text>
-  <text class="role" x="91" y="143" text-anchor="middle">GitHub Actions</text>
+  <g id="n-src">
+    <rect class="node" x="24" y="100" width="134" height="58" rx="10"/>
+    <text class="name" x="91" y="125" text-anchor="middle">osmosis</text>
+    <text class="role" x="91" y="143" text-anchor="middle">GitHub Actions</text>
+  </g>
 
   <!-- the queue this figure is about -->
   <rect class="panel" x="214" y="40" width="318" height="300" rx="12"/>
@@ -73,57 +75,79 @@
   <text class="col-head" x="300" y="96">来源</text>
   <text class="col-head" x="500" y="96" text-anchor="end">状态</text>
 
-  <rect class="row-muted" x="230" y="108" width="286" height="34" rx="7"/>
-  <text class="cell-faint" x="246" y="130">#510</text>
-  <text class="cell-muted" x="300" y="130">橘鸦 AI 早报</text>
-  <text class="status-off" x="500" y="130" text-anchor="end">已合并</text>
+  <g id="row-510">
+    <rect class="row-muted" x="230" y="108" width="286" height="34" rx="7"/>
+    <text class="cell-faint" x="246" y="130">#510</text>
+    <text class="cell-muted" x="300" y="130">橘鸦 AI 早报</text>
+    <text class="status-off" x="500" y="130" text-anchor="end">已合并</text>
+  </g>
 
-  <rect class="group-focus" x="230" y="152" width="286" height="102" rx="7"/>
-  <text class="cell-muted" x="246" y="174">#511</text>
-  <text class="cell" x="300" y="174">橘鸦 AI 早报</text>
-  <text class="status-on" x="500" y="174" text-anchor="end">待合并</text>
-  <line class="divider" x1="246" y1="186" x2="500" y2="186"/>
-  <text class="cell-muted" x="246" y="208">#512</text>
-  <text class="cell" x="300" y="208">AI HOT</text>
-  <text class="status-on" x="500" y="208" text-anchor="end">待合并</text>
-  <line class="divider" x1="246" y1="220" x2="500" y2="220"/>
-  <text class="cell-muted" x="246" y="242">#513</text>
-  <text class="cell" x="300" y="242">AI HOT</text>
-  <text class="status-on" x="500" y="242" text-anchor="end">待合并</text>
+  <rect id="grp-pending" class="group-focus" x="230" y="152" width="286" height="102" rx="7"/>
+  <g id="row-511">
+    <text class="cell-muted" x="246" y="174">#511</text>
+    <text id="src-511" class="cell" x="300" y="174">橘鸦 AI 早报</text>
+    <text id="st-511" class="status-on" x="500" y="174" text-anchor="end">待合并</text>
+  </g>
+  <g id="row-512">
+    <line class="divider" x1="246" y1="186" x2="500" y2="186"/>
+    <text class="cell-muted" x="246" y="208">#512</text>
+    <text id="src-512" class="cell" x="300" y="208">AI HOT</text>
+    <text id="st-512" class="status-on" x="500" y="208" text-anchor="end">待合并</text>
+  </g>
+  <g id="row-513">
+    <line class="divider" x1="246" y1="220" x2="500" y2="220"/>
+    <text class="cell-muted" x="246" y="242">#513</text>
+    <text id="src-513" class="cell" x="300" y="242">AI HOT</text>
+    <text id="st-513" class="status-on" x="500" y="242" text-anchor="end">待合并</text>
+  </g>
 
-  <text class="callout" x="230" y="282">有异常时</text>
-  <rect class="group-ask" x="230" y="290" width="286" height="34" rx="7"/>
-  <text class="cell-muted" x="246" y="312">#514</text>
-  <text class="cell" x="300" y="312">改了既有文件</text>
-  <text class="status-on" x="500" y="312" text-anchor="end">逐个确认</text>
+  <g id="row-514">
+    <text class="callout" x="230" y="282">有异常时</text>
+    <rect id="ask-514" class="group-ask" x="230" y="290" width="286" height="34" rx="7"/>
+    <text class="cell-muted" x="246" y="312">#514</text>
+    <text class="cell" x="300" y="312">改了既有文件</text>
+    <text class="status-on" x="500" y="312" text-anchor="end">逐个确认</text>
+  </g>
 
   <!-- consumer -->
-  <rect class="node-focus" x="592" y="100" width="176" height="58" rx="10"/>
-  <text class="name-accent" x="680" y="125" text-anchor="middle">/osmosis-news-sync</text>
-  <text class="role" x="680" y="143" text-anchor="middle">Claude Code skill</text>
+  <g id="n-skill">
+    <rect class="node-focus" x="592" y="100" width="176" height="58" rx="10"/>
+    <text class="name-accent" x="680" y="125" text-anchor="middle">/osmosis-news-sync</text>
+    <text class="role" x="680" y="143" text-anchor="middle">Claude Code skill</text>
+  </g>
 
-  <rect class="panel" x="592" y="236" width="176" height="58" rx="10"/>
-  <text class="name" x="680" y="261" text-anchor="middle">00_Inbox/Clippings</text>
-  <text class="role" x="680" y="279" text-anchor="middle">新剪藏，未处理</text>
+  <g id="n-clip">
+    <rect class="panel" x="592" y="236" width="176" height="58" rx="10"/>
+    <text class="name" x="680" y="261" text-anchor="middle">00_Inbox/Clippings</text>
+    <text id="clip-count" class="role" x="680" y="279" text-anchor="middle">新剪藏，未处理</text>
+  </g>
 
   <!-- the reader -->
-  <circle class="glyph" cx="680" cy="352" r="8"/>
-  <path class="glyph" d="M666,384 Q666,364 680,364 Q694,364 694,384 Z"/>
-  <text class="name" x="680" y="402" text-anchor="middle">你</text>
+  <g id="n-you">
+    <circle class="glyph" cx="680" cy="352" r="8"/>
+    <path class="glyph" d="M666,384 Q666,364 680,364 Q694,364 694,384 Z"/>
+    <text class="name" x="680" y="402" text-anchor="middle">你</text>
+  </g>
 
   <!-- flows -->
-  <path class="flow-accent" d="M164,129 H206" marker-end="url(#head-accent)"/>
-  <text class="step" x="185" y="106" text-anchor="middle">1. 每小时</text>
-  <text class="step" x="185" y="119" text-anchor="middle">提 PR</text>
+  <path id="e-src" class="flow-accent" d="M164,129 H206" marker-end="url(#head-accent)"/>
+  <g id="lb-1">
+    <text class="step" x="185" y="106" text-anchor="middle">1. 每小时</text>
+    <text class="step" x="185" y="119" text-anchor="middle">提 PR</text>
+  </g>
 
-  <path class="flow-accent" d="M538,129 H584" marker-end="url(#head-accent)"/>
-  <text class="step" x="562" y="106" text-anchor="middle">2. 拉取</text>
-  <text class="step" x="562" y="119" text-anchor="middle">待 review</text>
+  <path id="e-pull" class="flow-accent" d="M538,129 H584" marker-end="url(#head-accent)"/>
+  <g id="lb-2">
+    <text class="step" x="562" y="106" text-anchor="middle">2. 拉取</text>
+    <text class="step" x="562" y="119" text-anchor="middle">待 review</text>
+  </g>
 
-  <path class="flow-accent" d="M680,164 V228" marker-end="url(#head-accent)"/>
-  <text class="step" x="690" y="200">3. squash-merge</text>
-  <text class="step" x="690" y="213">后拉到本地</text>
+  <path id="e-merge" class="flow-accent" d="M680,164 V228" marker-end="url(#head-accent)"/>
+  <g id="lb-3">
+    <text class="step" x="690" y="200">3. squash-merge</text>
+    <text class="step" x="690" y="213">后拉到本地</text>
+  </g>
 
-  <path class="flow" d="M680,300 V334" marker-end="url(#head)"/>
-  <text class="step-ink" x="690" y="322">4. 本轮精选</text>
+  <path id="e-pick" class="flow" d="M680,300 V334" marker-end="url(#head)"/>
+  <text id="lb-4" class="step-ink" x="690" y="322">4. 本轮精选</text>
 </svg>

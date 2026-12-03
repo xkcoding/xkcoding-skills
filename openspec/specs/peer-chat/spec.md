@@ -61,11 +61,15 @@ The same brief SHALL be sendable to several peers at once. Claude SHALL wait for
 - **THEN** the summary SHALL include codex's and omp's points and SHALL state that agy returned nothing and why
 
 ### Requirement: Images are routed by kind
-Every image need SHALL go through open-artifact (formerly baoyu-design). Diagrams whose labels must be exact or editable — architecture, flow, schematic — SHALL be produced by Claude itself with open-artifact when it is available to Claude. Conceptual illustrations and covers SHALL be delegated to codex, and to agy only when codex is unavailable or the user asks for it. When open-artifact is not available where it is needed, Claude SHALL tell the user how to install it and SHALL NOT install it.
+Every image need SHALL go through open-artifact (formerly baoyu-design), except figures drawn with editorial-diagram. Diagrams whose labels must be exact or editable SHALL be drawn by Claude itself: with editorial-diagram when an explanatory editorial figure fits, else with open-artifact. Illustrations and covers SHALL go to codex, and to agy only when codex is unavailable or the user asks. A missing tool SHALL be explained, never installed.
 
 #### Scenario: Architecture diagram for a design document
 - **WHEN** a technical design needs an architecture diagram with Chinese labels and open-artifact is available to Claude
 - **THEN** Claude SHALL produce it itself and SHALL NOT call a peer
+
+#### Scenario: Explanatory figure in the editorial style
+- **WHEN** a blog post needs a figure explaining how one mechanism works, in the warm editorial style, and editorial-diagram is available
+- **THEN** Claude SHALL draw it with editorial-diagram and SHALL NOT call a peer
 
 #### Scenario: Blog cover
 - **WHEN** a blog post needs a cover illustration
