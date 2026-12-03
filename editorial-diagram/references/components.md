@@ -87,7 +87,7 @@
 
 ```svg
 <!-- 直线：终点离目标边框 6–8px -->
-<path class="flow-accent" d="M196,91 H268" marker-end="url(#head-accent)"/>
+<path class="flow-accent" d="M196,89 H268" marker-end="url(#head-accent)"/>
 
 <!-- 直角折线，拐角 10px：先竖后横 -->
 <path class="flow-accent" d="M623,181 V314 Q623,324 613,324 H428" marker-end="url(#head-accent)"/>

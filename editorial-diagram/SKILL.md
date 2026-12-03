@@ -5,7 +5,7 @@ description: >-
   Use when the user wants a diagram or 配图 in this style: says 暖调 / 编辑风 / always-on 那种图 / Anthropic 那种配图 / editorial diagram / 和之前那组图一个风格, or asks to redraw an existing figure to match it. For dark-theme or multi-colour category diagrams use baoyu-diagram instead; for painted or AI-generated illustrations use an image-generation skill.
 metadata:
   author: xkcoding
-  version: "1.0.0"
+  version: "0.1.0"
 ---
 
 # editorial-diagram — 暖调编辑风示意图
@@ -34,6 +34,7 @@ metadata:
 
 | 文件 | 何时加载 |
 |---|---|
+| `scripts/preflight.sh` | 第一次画图前跑一次，见「第一次画图前」 |
 | `assets/template.svg` | 每张图都从这里起手，`<style>` 和 `<defs>` 原样保留 |
 | [references/components.md](references/components.md) | 写某个组件（表格面板、票据卡片、泳道、连线、图表、图例）前查它的尺寸和写法 |
 | `examples/timers.svg` | 对照原图校准：改样式表之前，先确认改完后这张图还和原图一致 |
@@ -69,23 +70,26 @@ metadata:
 - 节点之间留 40–60px，用来放步骤标签；画布四周留白至少 24px
 - 估算宽度时，中文 11px 每字约 11px，英文每字符约 6px，另外两边各留 16px 内边距
 
-## 字体（第一次画图前检查一次）
+## 第一次画图前（检查一次）
 
-原图的英文字体是 Inter。没装的话也能画，只是会退到 Helvetica Neue，字形窄一些、圆一些。装不装由用户决定，**不要自己动手装**。
+PNG 由 `rsvg-convert`（librsvg）渲染；原图的英文字体是 Inter。两样都由用户决定装不装，**不要自己动手装**。
 
 ```bash
-if { command -v fc-list >/dev/null && fc-list : family | grep -qi '^Inter'; } \
-   || ls "$HOME/Library/Fonts" /Library/Fonts 2>/dev/null | grep -qi '^Inter'; then echo installed
-elif [ -f "$HOME/.config/editorial-diagram/skip-inter" ]; then echo skipped
-else echo missing; fi
+sh "${CLAUDE_SKILL_DIR}/scripts/preflight.sh"
 ```
 
-- 输出 `installed` 或 `skipped`：直接开始画，不提字体的事。
-- 输出 `missing`：用 AskUserQuestion 问一次，附一句「影响：英文会用 Helvetica Neue，和原图字形略有差别；中文不受影响」。给三个选项：
+输出两行，`renderer=` 和 `font=`。
+
+- `renderer=missing`：用 AskUserQuestion 问一次，给出安装命令，用户选了才执行。
+  - macOS：`brew install librsvg`
+  - Debian / Ubuntu：`sudo apt install librsvg2-bin`
+  - 用户不装，就只能交付 SVG，流程第 4 步的看图检查也做不了，要如实告诉用户。
+- `font=installed` 或 `font=skipped`：直接开始画，不提字体的事。
+- `font=missing`：用 AskUserQuestion 问一次，附一句「影响：英文会用 Helvetica Neue，和原图字形略有差别；中文不受影响」。给三个选项：
   1. **用 Homebrew 装**：`brew install --cask font-inter`（macOS，Inter 4.x，SIL OFL 开源授权，装到 `~/Library/Fonts`）。用户选了才执行。
   2. **自己装**：给出官网 https://rsms.me/inter/ ，用户装好后告诉你，你再检查一遍。Linux 用发行版的包管理器装 Inter，或者从官网下载。
   3. **不装，用 Helvetica Neue**：执行 `mkdir -p ~/.config/editorial-diagram && touch ~/.config/editorial-diagram/skip-inter`，以后就不再问了。告诉用户：想重新被问到，删掉这个文件就行。
-- 装完后：有 `fc-cache` 就先跑 `fc-cache -f`，再跑一遍上面的检查。还是 `missing`，说明渲染器看不到这个字体：如实告诉用户，用回退字体继续画，不要反复重装。
+- 装完 Inter 后：有 `fc-cache` 就先跑 `fc-cache -f`，再跑一遍检查脚本。还是 `font=missing`，说明渲染器看不到这个字体：如实告诉用户，用回退字体继续画，不要反复重装。
 
 ## 流程
 
@@ -97,17 +101,16 @@ else echo missing; fi
 
 ## 渲染
 
-首选 baoyu-diagram 的 `main.ts`。这里的 SVG 不含 `var()`，它会原样转换。要找带 `sharp` 依赖的那份安装：
-
 ```bash
-main=$(for f in $(find "$HOME/.claude/plugins" -path '*baoyu-diagram/scripts/main.ts' 2>/dev/null); do d=$(dirname "$f"); [ -d "$d/node_modules/sharp" ] && { echo "$f"; break; }; done)
-bun "$main" <name>.svg -o <name>@2x.png
+rsvg-convert -z 2 <name>.svg -o <name>@2x.png
 ```
 
-找不到的话退而用 `rsvg-convert -z 2 <name>.svg -o <name>@2x.png`。两者底层都是 librsvg：没装 Inter 时英文落到 Helvetica Neue（见上面「字体」一节），中文落到冬青黑体或苹方。
+没装 Inter 时，英文按模板里的字体列表落到 Helvetica Neue，中文落到冬青黑体或苹方。
 
 ## 技术事实
 
-- librsvg 支持 `<style>` 里的 class 选择器，也支持 `<tspan>` 上的 class；不支持 CSS `var()`。所以颜色直接写在样式表里，不用变量。（librsvg 2.5x，2026-12 实测）
+- librsvg 支持 `<style>` 里的 class 选择器，也支持 `<tspan>` 上的 class；不支持 CSS `var()`。所以颜色直接写在样式表里，不用变量。（librsvg 2.61，2026-12 实测）
+- baoyu-diagram 的 `main.ts` 底层同样是 librsvg（经 sharp）。2026-12 实测，三张示例用它和用 `rsvg-convert -z 2` 出图逐像素相同，所以不需要它。
+- `fc-list` / `fc-match` 的结果不代表 `rsvg-convert` 实际用的字体。2026-12 在 macOS 上实测：没装 Inter 时，`fc-match Inter` 给出冬青黑体，`rsvg-convert` 实际用的是 Helvetica。所以检查脚本用实际渲染来判断。
 - 箭头 marker 用 `markerUnits="userSpaceOnUse"`，这样箭头大小不随线宽变化。线的终点停在目标边框外 6–8px，箭头尖正好贴到边框。
 - 文本居中用 `text-anchor="middle"`；同一行里「标题 + 类型名」用两个 `<tspan>`，类型名带 `dx="10"`。

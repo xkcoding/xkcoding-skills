@@ -137,6 +137,7 @@ xkcoding-skills/
 │
 ├── editorial-diagram/           # Skill: 暖调编辑风示意图
 │   ├── SKILL.md
+│   ├── scripts/                 # preflight.sh（渲染器与字体检查）
 │   ├── assets/                  # template.svg（样式表 + 箭头）
 │   ├── references/              # components.md（组件写法）
 │   └── examples/                # 复刻校准图 + 中文示例

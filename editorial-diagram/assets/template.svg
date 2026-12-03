@@ -63,16 +63,16 @@
   <rect class="bg" width="100%" height="100%"/>
 
   <!-- demo: actor → focal node → store panel -->
-  <rect class="node" x="40" y="60" width="150" height="62" rx="10"/>
-  <text class="name" x="115" y="87" text-anchor="middle">Run</text>
-  <text class="role" x="115" y="105" text-anchor="middle">The agent loop</text>
+  <rect class="node" x="40" y="60" width="150" height="58" rx="10"/>
+  <text class="name" x="115" y="85" text-anchor="middle">Run</text>
+  <text class="role" x="115" y="103" text-anchor="middle">The agent loop</text>
 
-  <path class="flow-accent" d="M196,91 H268" marker-end="url(#head-accent)"/>
-  <text class="step" x="232" y="80" text-anchor="middle">1. Send</text>
+  <path class="flow-accent" d="M196,89 H268" marker-end="url(#head-accent)"/>
+  <text class="step" x="232" y="78" text-anchor="middle">1. Send</text>
 
-  <rect class="node-focus" x="276" y="60" width="150" height="62" rx="10"/>
-  <text class="name-accent" x="351" y="87" text-anchor="middle">Outbox</text>
-  <text class="role" x="351" y="105" text-anchor="middle">Database table</text>
+  <rect class="node-focus" x="276" y="60" width="150" height="58" rx="10"/>
+  <text class="name-accent" x="351" y="85" text-anchor="middle">Outbox</text>
+  <text class="role" x="351" y="103" text-anchor="middle">Database table</text>
 
   <rect class="panel" x="40" y="170" width="640" height="190" rx="12"/>
   <text x="64" y="200"><tspan class="panel-title">Memory</tspan><tspan class="panel-type" dx="10">Directory of files</tspan></text>
