@@ -4,7 +4,7 @@
   "steps": {"start": ["lb-start"], "work": ["lb-mem", "lb-perm"], "out": ["lb-follow", "lb-send", "lb-answer", "lb-fire"], "inbox": []},
   "beats": [
     {"note": "收件箱里的事件启动或恢复一次运行", "dur": 1.9, "step": "start", "actions": [
-      {"do": "packet", "path": "e-start", "at": 0.2, "dur": 0.8}
+      {"do": "packet", "path": "e-start", "at": 0.0, "dur": 0.8}
     ]},
     {"note": "运行中读写记忆，每次调用工具都过一遍权限", "dur": 3.9, "step": "work", "actions": [
       {"do": "focus", "id": "n-run"},
@@ -14,8 +14,8 @@
       {"do": "focus", "id": "n-perms", "at": 2.8, "dur": 0.8}
     ]},
     {"note": "运行设一个跟进、把消息交给发件箱；用户的回复和到点的定时器都作为事件回来", "dur": 7.8, "step": "out", "actions": [
-      {"do": "packet", "path": "e-follow", "at": 0.2, "dur": 0.8},
-      {"do": "packet", "path": "e-send", "at": 0.2, "dur": 0.8},
+      {"do": "packet", "path": "e-follow", "at": 0.0, "dur": 0.8},
+      {"do": "packet", "path": "e-send", "at": 0.0, "dur": 0.8},
       {"do": "focus", "id": "n-outbox", "at": 2.4, "dur": 2.25},
       {"do": "packet", "path": "e-deliver", "at": 2.9, "dur": 0.8},
       {"do": "focus", "id": "n-you", "at": 4.5, "dur": 0.8},

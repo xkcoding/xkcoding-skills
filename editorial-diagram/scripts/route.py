@@ -35,7 +35,10 @@ def parse(text: str) -> list:
     for tok in text.replace(";", " ").split():
         try:
             x, y = tok.split(",")
-            pts.append((float(x), float(y)))
+            pt = (float(x), float(y))
+            if not all(math.isfinite(v) for v in pt):
+                raise ValueError
+            pts.append(pt)
         except ValueError:
             fail(f"途经点写成 x,y，用空格分隔；读不懂 {tok!r}")
     return pts
@@ -50,9 +53,11 @@ def clean(pts: list) -> list:
         if abs(a[0] - b[0]) > 1e-9 and abs(a[1] - b[1]) > 1e-9:
             fail(f"({fmt(a[0])},{fmt(a[1])}) → ({fmt(b[0])},{fmt(b[1])}) 是斜线：相邻两点要同 x 或同 y，中间加一个拐点")
     keep = [out[0]] if out else []
-    for i in range(1, len(out) - 1):   # 去共线的中间点
+    for i in range(1, len(out) - 1):   # 去共线的中间点；同一条线上折回来的拒绝
         a, b, c = keep[-1], out[i], out[i + 1]
         if (abs(a[0] - b[0]) < 1e-9 and abs(b[0] - c[0]) < 1e-9) or (abs(a[1] - b[1]) < 1e-9 and abs(b[1] - c[1]) < 1e-9):
+            if (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0:
+                fail(f"({fmt(a[0])},{fmt(a[1])}) → ({fmt(b[0])},{fmt(b[1])}) → ({fmt(c[0])},{fmt(c[1])}) 在同一条线上折回：要掉头就先横（或竖）走一段，再拐回来")
             continue
         keep.append(b)
     if len(out) > 1:
@@ -124,8 +129,8 @@ def main():
     ap.add_argument("--marker", help="箭头 marker 的 id，例如 head / head-accent（默认按 class 选）")
     ap.add_argument("--id", help="给 <path> 加 id（做动图时用）")
     a = ap.parse_args()
-    if a.r < 0:
-        fail("--r 不能是负数")
+    if not math.isfinite(a.r) or a.r < 0:
+        fail("--r 应为不小于 0 的数")
     pts = clean(parse(a.points))
     if len(pts) < 2:
         fail("至少要两个不同的点")

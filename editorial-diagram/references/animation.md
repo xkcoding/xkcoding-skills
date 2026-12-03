@@ -124,7 +124,7 @@
 | `appear` | 存储里多了一条、出现了一样东西 | `id`；`from`：`fade`（默认）/ `above` / `below` / `left` / `right`（从哪边滑入 10px）。起点自动隐藏 |
 | `vanish` | 一样东西被移走、丢弃 | `id`；`to`：同上 |
 | `flip` | 状态或文字变了 | `id`：单行 text；`text` 和 / 或 `class`。新旧两份交叉淡化 |
-| `count` | 产出在累积 | `id`：单行 text；`from`、`to`：整数；`format`：含 `{n}`，例如 `"新剪藏 {n} 篇"`；`class`（可选） |
+| `count` | 产出在累积 | `id`：单行 text；`from`、`to`：整数；`format`：含 `{n}`，例如 `"新剪藏 {n} 篇"`；`class`（可选）。这个元素第一次被计数、`initial` 又没给文字时，开头自动显示 `from`（SVG 里写的是终值） |
 | `tween` | 尺寸或位置随数据变化（框随行数长高） | `id`；`to`：`{"height": 102}`，可用 x、y、width、height、cx、cy、r、rx、x1、y1、x2、y2 |
 | `move` | 一样东西从一处挪到另一处 | `id`；`dx`、`dy` |
 
@@ -243,7 +243,7 @@ python3 "$A" retime  <name>.svg <name>.anim.json -o <name>.anim.json
 |---|---|---|
 | `check` | 校验时间线、报告重叠、比较首尾两帧；不渲染 | 只要 Python |
 | `preview` | 关键帧拼图：每拍取动作最多的一刻（可见的数据包优先，同分取 70% 处），下面印「拍号 · 时刻 · note」；超过 6 拍排三列，默认写到时间线旁边的 `<name>.preview.png`（`-o` 改路径）；`--at` 另外输出这些时刻的 @2x 单帧 `<name>.at-<秒>.png` | `rsvg-convert` |
-| `retime` | 按「时长怎么定」重新分配每拍时长，写到 `-o`（默认 `<name>.retimed.anim.json`，可以直接写回原文件）；输出每拍改前改后的时长 | 只要 Python |
+| `retime` | 按「时长怎么定」重新分配每拍时长，写到 `-o`（默认 `<name>.retimed.anim.json`，可以直接写回原文件）；输出每拍改前改后的时长。结果是不动点：对输出再跑一次不会再变。几轮之后仍有节奏警告时文件照样写出，但报 `ok: false` 并以 1 退出 | 只要 Python |
 | `render` | 逐帧渲染（并行）并合成 GIF，默认 `<name>.gif`（`--gif` 改路径）；`--mp4` 同时出 H.264 MP4（宽高自动取偶数） | `rsvg-convert` + `ffmpeg` |
 
 `render` 的选项：
@@ -251,7 +251,7 @@ python3 "$A" retime  <name>.svg <name>.anim.json -o <name>.anim.json
 - `--zoom`：缩放，默认 2，和静态 @2x 一致；1.5 能明显减小体积。
 - `--colors`：GIF 调色板颜色数，默认 64（2026-12 实测光晕和虚线没有色带），可以降到 48 减体积。
 
-体积参考（2026-12，@2x）：按原文节奏 overview 6.0 秒 GIF 319KB、osmosis-sync 9.3 秒 GIF 874KB；按「时长怎么定」分配后一轮 15–40 秒，GIF 大约 0.5–2MB（静止的时间压缩得很好，体积主要看变化的面积和次数）。
+体积参考（2026-12，@2x）：按原文节奏 overview 6.0 秒 GIF 319KB、osmosis-sync 9.3 秒 GIF 874KB；按「时长怎么定」分配后一轮 15–40 秒，GIF 约 0.4–1.3MB（overview 17 秒 403KB、osmosis-sync 19.8 秒 1.3MB、39 秒的时序图 923KB）（静止的时间压缩得很好，体积主要看变化的面积和次数）。
 
 输出都是一个 JSON：
 

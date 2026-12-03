@@ -51,6 +51,7 @@ SETTLE = 0.6            # 一拍里最后一个变化之后，留给观众看清
 PERCEIVE = 0.2          # 视线到位后认出「这里变了」的时间
 MAX_LAG = 0.3           # 新变化出现时，观众手上还没处理完的积压不超过这么多
 SPANNING = ("focus", "flow", "wait")   # 强调类动作：终点跟着时间映射走，仍覆盖原来那几件事
+RETIME_SLACK = 0.02
 NEAR = 60.0             # 中央加旁中央视野约 2°，屏幕上约 60px（1x）：这么近的变化不用移动视线
 MIN_DUR = {"focus": 0.8, "appear": 0.4, "vanish": 0.4, "flip": 0.4, "tween": 0.4, "move": 0.4, "count": 1.0}
 PACKET_MIN, PACKET_SPEED = 0.8, 400.0   # 数据包至少 0.8s，速度不超过 400px/s（1x 坐标）
@@ -76,6 +77,18 @@ def fmt(v: float) -> str:
 def ease(p: float) -> float:
     p = min(1.0, max(0.0, p))
     return p * p * (3 - 2 * p)
+
+
+def isnum(v):
+    """JSON 里的数字：拒绝 true / false（Python 里 bool 是 int 的子类）、NaN、无穷。"""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def num_or_none(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
 
 
 def fail(errors, **extra):
@@ -361,8 +374,11 @@ class Scene:
 
         # steps：步骤 → 标签 id
         self.steps = {}
-        for k, ids in (tl.get("steps") or {}).items():
-            if not isinstance(ids, list):
+        steps = tl.get("steps") or {}
+        if not isinstance(steps, dict):
+            E.append("steps 应为对象：{步骤名: [标签 id, …]}"); steps = {}
+        for k, ids in steps.items():
+            if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
                 E.append(f"steps.{k} 应为 id 列表"); continue
             for i in ids:
                 if i not in self.ids:
@@ -415,7 +431,7 @@ class Scene:
         self._label_targets()
 
     def _num(self, v, where, lo=None):
-        if not isinstance(v, (int, float)) or isinstance(v, bool):
+        if not isnum(v):
             self.errors.append(f"{where} 应为数字"); return 0.0
         if lo is not None and v < lo:
             self.errors.append(f"{where} 不能小于 {lo}"); return float(lo)
@@ -423,12 +439,16 @@ class Scene:
 
     def _initial(self):
         self.init_over = {}
-        for i, over in (self.tl.get("initial") or {}).items():
+        initial = self.tl.get("initial") or {}
+        if not isinstance(initial, dict):
+            self.errors.append("initial 应为对象：{元素 id: {字段: 值}}"); initial = {}
+        for i, over in initial.items():
             if i not in self.ids:
                 self.errors.append(f"initial：元素 {i} 不在 SVG 里"); continue
             if not isinstance(over, dict):
                 self.errors.append(f"initial.{i} 应为对象"); continue
             el = self.ids[i]
+            n_err = len(self.errors)
             for k, v in over.items():
                 if k == "show" and not isinstance(v, bool):
                     self.errors.append(f"initial.{i}.show 应为 true / false")
@@ -438,7 +458,12 @@ class Scene:
                     self.errors.append(f"initial.{i}.text：{i} 不是单行 text")
                 elif k not in ("show", "text", "class", "dx", "dy") and k not in TWEEN_ATTRS:
                     self.errors.append(f"initial.{i}：不认识的字段 {k}")
-            self.init_over[i] = over
+                elif (k in ("dx", "dy") or k in TWEEN_ATTRS) and not isnum(v):
+                    self.errors.append(f"initial.{i}.{k} 应为数字")
+                elif k in TWEEN_ATTRS and not isnum(num_or_none(el.get(k))):
+                    self.errors.append(f"initial.{i}.{k}：{i} 没有数值属性 {k}")
+            if len(self.errors) == n_err:     # 有错的不收，免得后面拿坏值去算
+                self.init_over[i] = over
         for i, over in self.init_over.items():
             for k in over:
                 prop = {"show": "opacity", "text": "face", "class": "face", "dx": "move", "dy": "move"}.get(k, f"attr:{k}")
@@ -473,8 +498,13 @@ class Scene:
             E.append(f"{where}：不认识的动作 {a.get('do') if isinstance(a, dict) else a!r}（可用：{', '.join(ACTIONS)}）"); return
         do = a["do"]
         where = f"{where} {do}"
+        for key in ("id", "path", "route", "label", "text", "class", "format"):
+            if key in a and not isinstance(a[key], str):
+                E.append(f"{where}：{key} 应为字符串"); return
+        if "ids" in a and not (isinstance(a["ids"], list) and all(isinstance(i, str) for i in a["ids"])):
+            E.append(f"{where}：ids 应为 id 字符串的列表"); return
         at = a.get("at", 0.0)
-        if not isinstance(at, (int, float)) or ("dur" in a and not isinstance(a["dur"], (int, float))):
+        if not isnum(at) or ("dur" in a and not isnum(a["dur"])):
             E.append(f"{where}：at 应 ≥ 0、dur 应 > 0"); return
         k = 1.0 if ambient else self.pace      # ambient 的窗口本来就是整轮
         at = at * k
@@ -583,6 +613,9 @@ class Scene:
                     E.append(f"{where}：from / to 应为整数且 to > from"); return
                 if "{n}" not in form:
                     E.append(f"{where}：format 里要有 {{n}}"); return
+                if not tr and "text" not in self.init_over.get(i, {}):
+                    # 计数的意思就是从 from 数起：开头显示 from，而不是 SVG 里的终值（与 appear 自动隐藏同理）
+                    self.initial[(i, "face")] = (form.replace("{n}", str(fr)), self.initial[(i, "face")][1])
                 step = dur / (to - fr)
                 for k, n in enumerate(range(fr + 1, to + 1)):
                     s0 = w0 + k * step
@@ -601,13 +634,13 @@ class Scene:
                     float(self.ids[i].get(k))
                 except (TypeError, ValueError):
                     E.append(f"{where}：{i} 没有数值属性 {k}"); continue
-                if not isinstance(v, (int, float)):
+                if not isnum(v):
                     E.append(f"{where}：{k} 的目标值应为数字"); continue
                 self._track(i, f"attr:{k}").append({"t0": w0, "t1": w1, "to": float(v), "kind": "lerp"})
         elif do == "move":
             i = need("id")
             dx, dy = a.get("dx", 0), a.get("dy", 0)
-            if not all(isinstance(v, (int, float)) for v in (dx, dy)):
+            if not all(isnum(v) for v in (dx, dy)):
                 E.append(f"{where}：dx / dy 应为数字"); return
             if i:
                 self._track(i, "move").append({"t0": w0, "t1": w1, "to": (float(dx), float(dy)), "kind": "lerp"})
@@ -710,7 +743,12 @@ class Scene:
                 groups.append([x["at"], [x]])
         knots, free, last_old, last_new, reads = [(0.0, 0.0)], 0.0, -1e-3, 0.0, 0
         for at, xs in groups:
-            new_at = max(last_new + (at - last_old), free - MAX_LAG, 0.0)
+            if at <= 1e-6:
+                new_at = 0.0     # 拍首（步骤切换、铺满整拍的强调、at=0 的动作）随拍开始，不能推；只累积观众的处理成本，后面的变化去让
+            else:
+                kept = last_new + (at - last_old)
+                # 观众积压超过 MAX_LAG 才推后；留 RETIME_SLACK 的余量，免得取整到 0.01 后下一轮又推一点
+                new_at = free - MAX_LAG if free - MAX_LAG > kept + RETIME_SLACK else kept
             t = max(new_at, free)
             buckets = {}            # 同一时刻、同一位置的几个变化会被一起看到，算一件（成本取最大）
             for x in xs:
@@ -1108,9 +1146,11 @@ def need_tool(name):
 
 
 def rsvg(svg_text: str, out: Path, zoom: float):
-    src = out.with_suffix(".svg")
-    src.write_text(svg_text, encoding="utf-8")
-    r = subprocess.run(["rsvg-convert", "-z", fmt(zoom), str(src), "-o", str(out)], capture_output=True, text=True)
+    # 帧的 SVG 源写进临时目录，不放在输出旁边：输出名和源图同名时（preview -o overview.png）会覆盖并删掉源图
+    with tempfile.TemporaryDirectory(prefix="ed-frame-") as tmp:
+        src = Path(tmp) / "frame.svg"
+        src.write_text(svg_text, encoding="utf-8")
+        r = subprocess.run(["rsvg-convert", "-z", fmt(zoom), str(src), "-o", str(out)], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"rsvg-convert 失败：{r.stderr.strip()}")
 
@@ -1170,7 +1210,7 @@ def cmd_preview(args):
         rows = math.ceil(len(cells) / cols)
         SW, SH = cols * W + (cols + 1) * pad, rows * (H + cap) + (rows + 1) * pad
         style = next(sc.root.iter(q("style"))).text
-        parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {fmt(SW)} {fmt(SH)}"><style>{style}</style>',
+        parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {fmt(SW)} {fmt(SH)}"><style><![CDATA[{style}]]></style>',
                  f'<rect class="bg" width="100%" height="100%"/>']
         for n, (k, t, note, b64) in enumerate(cells):
             x = pad + (n % cols) * (W + pad); y = pad + (n // cols) * (H + cap + pad)
@@ -1189,8 +1229,6 @@ def cmd_preview(args):
             p = Path(args.timeline).parent / f"{Path(args.svg).stem}.at-{t:.2f}.png"
             rsvg(sc.frame(t), p, 2)
             singles.append(str(p))
-    for f in [out] + [Path(s) for s in singles]:
-        f.with_suffix(".svg").unlink(missing_ok=True)
     print(json.dumps({"ok": True, "sheet": str(out), "keyframes": [{"beat": k, "t": round(t, 2), "note": n} for k, t, n in keys],
                       "frames_at": singles, **summary(sc)}, ensure_ascii=False, indent=2))
 
@@ -1292,13 +1330,15 @@ def retime_once(svg: Path, tl_path: Path, out: Path):
         prev = b["step"]
         warp, nd = parts.pop("warp"), parts.pop("new_dur")
         need = max(need, b["dur"])
-        b_src["dur"] = r2(need + 0.004)      # 进位到 0.01，免得取整后又差一点
+        beat = r2(need + 0.004)      # 进位到 0.01，免得取整后又差一点
+        b_src["dur"] = beat
         for a, x in zip([a for a in b_src.get("actions", []) if isinstance(a, dict)], b.get("acts", [])):
             if "at" not in a and "dur" not in a and x["do"] in SPANNING:
                 continue      # 原来铺满整拍的强调类动作，改完仍铺满
-            new_at = warp(x["at"])
-            a["at"] = r2(new_at)
-            a["dur"] = r2(min(nd(x), need - new_at))
+            at_r = r2(warp(x["at"]))
+            a["at"] = at_r
+            # 按取整后的拍长和起点截断（向下取到 0.01），保证 at + dur 不超出本拍
+            a["dur"] = min(r2(nd(x)), math.floor((beat - at_r) * 100 + 1e-6) / 100)
         report.append({"note": b["note"], "dur_before": r2(b["dur"]), "dur_after": b_src["dur"], **parts})
     tl["hold"] = r2(max(sc.hold, sc.hold_need()))
     tl["reset"] = r2(max(sc.reset, 0.6))
@@ -1330,8 +1370,14 @@ def cmd_retime(args):
         passes += 1
     after = Scene(Path(args.svg), out)
     after.overlaps(); after.timing()
-    print(json.dumps({"ok": True, "output": str(out), "passes": passes, "seconds_before": round(first.T, 2), "seconds_after": round(after.T, 2),
-                      "hold": round(after.hold, 2), "beats": report, "warnings_after": after.warnings}, ensure_ascii=False, indent=2))
+    left = [w for w in after.warnings if w["code"] in TIMING_CODES]
+    res = {"ok": not left, "output": str(out), "passes": passes, "seconds_before": round(first.T, 2), "seconds_after": round(after.T, 2),
+           "hold": round(after.hold, 2), "beats": report, "warnings_after": after.warnings}
+    if left:   # 几轮之后仍有节奏警告：文件已写出，但如实报失败
+        res["errors"] = [f"分配了 {passes} 轮仍有节奏警告，看 warnings_after 手动调整"]
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    if left:
+        raise SystemExit(1)
 
 
 def main():
