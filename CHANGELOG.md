@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **md-image-rehost**：`--animated` 处理帧数多的长 GIF 时不再因 sharp 默认像素上限报 `Input image exceeds pixel limit`
+
 - **dispatch**：herdr 0.9.5 之后的跟进
   - 读不到一条 lane 的进度时（`openspec` 超时或报错）给出 `progress_unreadable` 并附原因，不再把做完的 lane 判成 `idle_unfinished`；`prompt --continue` 也拒绝
   - omp 空输入框里的右对齐提示不再当成没发出去的文字，`launch` 不再因此误报失败
@@ -27,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - herdr 拒绝启动命令（`agent_start_input_failed`）时隔几秒重试一次，不再先等满 90 秒
 
 ### Added
+
+- **md-image-rehost**：`--lossless` 出无损 WebP，示意图 / 截图通常比 q80 更小且文字不糊；`--keep-gif` 原样上传 GIF、以直链（不挂样式）引用以保留动画，适用于把 `.gif` 排除在原图保护之外的 bucket
 
 - **peer**（新 Skill，新插件 `peer`）：`/peer` 让 Claude 在方案评审、方案讨论、博客评审、文档配图时去问 codex / agy / omp，产物由 Claude 写
   - `ask` 把同一份 brief 发给一家或几家并发等待，支持续聊；`draw` 让 codex / agy 出图并按"本次调用新生成"取图，可在同一会话里改图；`doctor` 只检测与引导

@@ -6,7 +6,7 @@
 //
 // Usage:
 //   node rehost.mjs <file.md | dir> [--max-width N] [--quality Q]
-//                   [--format webp|jpeg|png] [--animated] [--dry-run]
+//                   [--format webp|jpeg|png] [--lossless] [--keep-gif] [--animated] [--dry-run]
 //
 // OSS config comes from env (never CLI), so secrets stay out of shell history:
 //   OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET   (required)
@@ -24,19 +24,21 @@ import { fileURLToPath } from 'node:url'
 
 // ---------- args ----------
 const argv = process.argv.slice(2)
-const opts = { input: '', maxWidth: undefined, quality: 80, format: 'webp', animated: false, dryRun: false, skipLocal: false }
+const opts = { input: '', maxWidth: undefined, quality: 80, format: 'webp', animated: false, lossless: false, keepGif: false, dryRun: false, skipLocal: false }
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]
   if (a === '--max-width') opts.maxWidth = Number(argv[++i])
   else if (a === '--quality') opts.quality = Number(argv[++i])
   else if (a === '--format') opts.format = argv[++i]
   else if (a === '--animated') opts.animated = true
+  else if (a === '--lossless') opts.lossless = true
+  else if (a === '--keep-gif') opts.keepGif = true
   else if (a === '--dry-run') opts.dryRun = true
   else if (a === '--skip-local') opts.skipLocal = true
   else if (!a.startsWith('-') && !opts.input) opts.input = a
 }
 if (!opts.input) {
-  console.error('Usage: node rehost.mjs <file.md | dir> [--max-width N] [--quality Q] [--format webp|jpeg|png] [--animated] [--skip-local] [--dry-run]')
+  console.error('Usage: node rehost.mjs <file.md | dir> [--max-width N] [--quality Q] [--format webp|jpeg|png] [--animated] [--lossless] [--keep-gif] [--skip-local] [--dry-run]')
   process.exit(1)
 }
 
@@ -177,32 +179,37 @@ async function loadImage(ref, mdDir) {
   return readFileSync(abs)
 }
 async function compress(buf) {
+  // --keep-gif: upload GIF bytes untouched (animation intact). Linked WITHOUT the style,
+  // so a bucket with 原图保护 must exclude the .gif suffix for the raw URL to resolve.
+  if (opts.keepGif && buf.subarray(0, 4).toString('latin1') === 'GIF8') return { data: buf, ext: 'gif', contentType: 'image/gif', raw: true }
   // First frame only by default: many CDNs (e.g. Aliyun OSS image styles) reject
   // animated WebP and flatten animation anyway. Pass --animated to keep frames.
-  let pipeline = opts.animated ? sharp(buf, { animated: true }) : sharp(buf)
+  // limitInputPixels off: long animated GIFs (hundreds of frames) exceed sharp's default pixel cap.
+  let pipeline = opts.animated ? sharp(buf, { animated: true, limitInputPixels: false }) : sharp(buf)
   if (opts.maxWidth) {
     const meta = await pipeline.metadata()
     if (meta.width && meta.width > opts.maxWidth) pipeline = pipeline.resize({ width: opts.maxWidth, withoutEnlargement: true })
   }
   if (opts.format === 'jpeg') pipeline = pipeline.jpeg({ quality: opts.quality })
   else if (opts.format === 'png') pipeline = pipeline.png({ quality: opts.quality })
-  else pipeline = pipeline.webp({ quality: opts.quality })
+  // --lossless: for flat diagrams/screenshots lossless WebP is often SMALLER than q80 and keeps text crisp.
+  else pipeline = pipeline.webp(opts.lossless ? { lossless: true, effort: 6 } : { quality: opts.quality })
   const out = await pipeline.toBuffer()
   const meta = FORMAT_META[opts.format] ?? FORMAT_META.webp
   return { data: out, ext: meta.ext, contentType: meta.contentType }
 }
-function publicUrl(key, objectUrl) {
+function publicUrl(key, objectUrl, raw = false) {
   // encodeURI keeps "/" and ":" but escapes spaces / unicode so paths mirroring
   // the source file name (which may contain spaces or 中文) yield valid URLs.
   const base = cfg.cdnBaseUrl ? encodeURI(`${cfg.cdnBaseUrl}/${key}`) : objectUrl
-  return cfg.processStyle ? `${base}?x-oss-process=style/${cfg.processStyle}` : base
+  return cfg.processStyle && !raw ? `${base}?x-oss-process=style/${cfg.processStyle}` : base
 }
-async function uploadDedup(key, data, contentType) {
-  if (opts.dryRun) return publicUrl(key, `oss://${cfg.bucket}/${key}`)
+async function uploadDedup(key, data, contentType, raw = false) {
+  if (opts.dryRun) return publicUrl(key, `oss://${cfg.bucket}/${key}`, raw)
   let exists = false
   try { await client.head(key); exists = true } catch (e) { if (e.status !== 404) throw e }
   if (!exists) await client.put(key, data, { mime: contentType })
-  return publicUrl(key, client.generateObjectUrl(key))
+  return publicUrl(key, client.generateObjectUrl(key), raw)
 }
 
 // Mirror the source location in the object key: <namespace>/<md path under root>/<hash>.<ext>.
@@ -227,7 +234,7 @@ async function rehostFile(path) {
       const raw = await loadImage(url, mdDir)
       const c = await compress(raw)
       const key = `${keyDir}/${createHash('sha256').update(c.data).digest('hex').slice(0, 16)}.${c.ext}`
-      map.set(url, await uploadDedup(key, c.data, c.contentType))
+      map.set(url, await uploadDedup(key, c.data, c.contentType, c.raw))
       ok++
     } catch (e) {
       failed++
