@@ -35,14 +35,19 @@ images / back up the images in this note".
 ## Prerequisites
 
 - `node` (v18+, for global `fetch`).
-- `sharp` + `ali-oss`, installed **inside this skill's directory** (they're
-  listed in its `package.json`). If `node_modules` is missing, install once:
+- `sharp` + `ali-oss`. The script looks for them in this skill's directory
+  first, then in npm's global directory. Install them globally once:
   ```bash
-  npm install --prefix <skill-dir>
+  npm install -g sharp@^0.35 ali-oss@^6.23
   ```
-  The script lives in `scripts/` and resolves these from the skill dir, so no
-  per-project install is needed. (ESM bare imports don't resolve through
-  `npx --package`, which is why deps live here rather than being fetched ad hoc.)
+  A plugin update moves the skill to a new directory, so anything installed
+  inside it (`npm install --prefix <skill-dir>`) is gone after each update; the
+  global copy stays. Claude Code tries to install a plugin's npm dependencies
+  itself, but gives up after 60 s (per its docs, 2026-12), and downloading
+  `sharp` took 12 minutes on the author's network. With nvm the global
+  directory belongs to the active Node version: after switching versions,
+  install again. Global packages are not pinned by the lockfile; `npm update -g`
+  can move `sharp` to a newer major.
 - An Aliyun OSS bucket; ideally a RAM sub-account scoped to the key prefix.
 
 ## OSS config — via environment, never CLI args
@@ -85,7 +90,7 @@ source it first: `set -a; . ./.env.local; set +a`.
 node <skill-dir>/scripts/rehost.mjs <file.md | dir> [options]
 ```
 
-(If it errors that `sharp`/`ali-oss` are missing, run `npm install --prefix <skill-dir>` first.)
+(If it errors that `sharp`/`ali-oss` are missing, ask the user before installing them globally with the command in Prerequisites — it downloads about 45 MB.)
 
 Options:
 

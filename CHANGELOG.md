@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **md-image-rehost**：`--animated` 处理帧数多的长 GIF 时不再因 sharp 默认像素上限报 `Input image exceeds pixel limit`
+- **md-image-rehost**：插件更新后不再要求重装依赖：`sharp`、`ali-oss` 先在 skill 目录找，找不到再去 npm 全局目录找，全局装一次（`npm install -g sharp@^0.35 ali-oss@^6.23`）即可复用。之前插件每次更新都换缓存目录，装在里面的依赖随之丢失，而 Claude Code 自带的依赖安装 60 秒就放弃，装不完 sharp
 
 - **dispatch**：herdr 0.9.5 之后的跟进
   - 读不到一条 lane 的进度时（`openspec` 超时或报错）给出 `progress_unreadable` 并附原因，不再把做完的 lane 判成 `idle_unfinished`；`prompt --continue` 也拒绝

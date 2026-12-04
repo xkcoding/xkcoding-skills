@@ -19,7 +19,7 @@
 
 - Python 3（标准库，无外部依赖）
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI 已安装
-- Node.js ≥ 18（仅 `md-image-rehost` 需要；首次使用前在该 Skill 目录执行 `npm install`）
+- Node.js ≥ 18（仅 `md-image-rehost` 需要；依赖全局装一次 `npm install -g sharp@^0.35 ali-oss@^6.23`，插件更新后不用重装）
 - [herdr](https://herdr.dev)、[OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI，加上 codex CLI（`dispatch:codex`）或 omp + npm + ripgrep（`dispatch:omp`，仅 macOS / Linux）；`/dispatch:codex setup`、`/dispatch:omp setup` 会逐项检测并在征得同意后协助安装
 - git ≥ 2.23 与 `claude` / `codex` / `pi` / `goose` CLI 之一（仅 `autoresearch` 需要；第三方模型用 `pi` 或 `goose`；`/autoresearch doctor` 逐项检测，只报告不安装）
 

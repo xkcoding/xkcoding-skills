@@ -11,11 +11,13 @@
 ## 前置
 
 - Node.js ≥ 18
-- 首次使用前在本目录安装依赖：
+- 依赖 `sharp`、`ali-oss`：脚本先在本目录找，找不到再去 npm 全局目录找。全局装一次，插件更新后不用重装：
 
   ```bash
-  npm install --prefix <本 skill 目录>
+  npm install -g sharp@^0.35 ali-oss@^6.23
   ```
+
+  用 nvm 时全局目录跟着 Node 版本走，切换版本后要重装一次。
 
 ## 配置（一次即可）
 
