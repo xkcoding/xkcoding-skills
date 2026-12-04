@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Extract images from Markdown, compress them, upload to Aliyun OSS, and rewrite
-// the links in place. Needs `sharp` and `ali-oss` installed in this skill's dir
-// (`npm install --prefix <skill-dir>`); ESM bare imports don't resolve through
-// `npx --package`, so deps live here rather than being fetched ad hoc.
+// the links in place. Needs `sharp` and `ali-oss`: looked up in this skill's dir
+// first, then in npm's global dir. Install them globally once
+// (`npm install -g sharp@^0.35 ali-oss@^6.23`) and plugin updates, which move the
+// skill to a new directory, don't need a reinstall.
 //
 // Usage:
 //   node rehost.mjs <file.md | dir> [--max-width N] [--quality Q]
@@ -21,6 +22,7 @@ import { join, extname, relative, resolve, dirname, basename, isAbsolute } from 
 import { createHash } from 'node:crypto'
 import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 // ---------- args ----------
 const argv = process.argv.slice(2)
@@ -87,12 +89,41 @@ if (!opts.dryRun && (!cfg.accessKeyId || !cfg.accessKeySecret || !cfg.bucket || 
   process.exit(1)
 }
 
+// Dependencies: this skill's node_modules first, then npm's global dir. ESM bare
+// imports never look in the global dir (nor NODE_PATH), so the global copy is
+// loaded with createRequire; both packages are CommonJS.
+let globalRequire
+function requireGlobal(name) {
+  if (globalRequire === undefined) {
+    globalRequire = null
+    try {
+      const root = execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+      if (root) globalRequire = createRequire(join(root, 'noop.js'))
+    } catch {}
+  }
+  if (!globalRequire) throw new Error('`npm root -g` failed')
+  return globalRequire(name)
+}
+async function loadDep(name) {
+  try {
+    return (await import(name)).default
+  } catch (local) {
+    try {
+      return requireGlobal(name)
+    } catch (global) {
+      throw new Error(`${name} not found in the skill dir (${local.code || local.message}) nor in npm's global dir (${global.code || global.message})`)
+    }
+  }
+}
+
 let sharp, OSS
 try {
-  sharp = (await import('sharp')).default
-  OSS = opts.dryRun ? null : (await import('ali-oss')).default
+  sharp = await loadDep('sharp')
+  OSS = opts.dryRun ? null : await loadDep('ali-oss')
 } catch (e) {
-  console.error(`Missing dependency (${e.message}).\nRun: npm install --prefix ${new URL('..', import.meta.url).pathname}`)
+  console.error(`Missing dependency: ${e.message}\n` +
+    'Install once, reused across skill updates: npm install -g sharp@^0.35 ali-oss@^6.23\n' +
+    `Or into this skill only: npm install --prefix ${new URL('..', import.meta.url).pathname}`)
   process.exit(1)
 }
 const client = OSS
