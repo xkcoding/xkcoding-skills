@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "accent": "orange",
+  "groups": {
+    "用户域": "sage",
+    "交易域": "mist",
+    "内容域": "clay"
+  }
+}

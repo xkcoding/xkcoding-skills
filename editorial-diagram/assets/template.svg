@@ -21,6 +21,19 @@
     .perforation { stroke: #9c9a92; stroke-width: 1; stroke-dasharray: 3 3; }
     .area        { fill: #fcefe5; }
 
+    /* groups: 2–3 parallel groups get a tint (sage / mist / clay), ordered groups get a ladder step.
+       Tinted panels and cards carry a data-group attribute naming the group. */
+    .panel-sage  { fill: #e6ebdf; }
+    .panel-mist  { fill: #e3e9ef; }
+    .panel-clay  { fill: #f1e5e1; }
+    .card-sage   { fill: #e6ebdf; stroke: #cfd8c4; stroke-width: 1.5; }
+    .card-mist   { fill: #e3e9ef; stroke: #c9d4df; stroke-width: 1.5; }
+    .card-clay   { fill: #f1e5e1; stroke: #e2cdc6; stroke-width: 1.5; }
+    .tier-1      { fill: #f6f4ef; }
+    .tier-2      { fill: #f1efe8; }
+    .tier-3      { fill: #ebe8de; }
+    .tier-4      { fill: #e5e1d4; }
+
     /* lines */
     .flow        { fill: none; stroke: #1f1f1e; stroke-width: 2; }
     .flow-accent { fill: none; stroke: #d55e00; stroke-width: 2.5; }
@@ -37,6 +50,11 @@
     .panel-type  { font-size: 11px; fill: #666664; }
     .col-head    { font-size: 11px; font-weight: 700; fill: #55554f; }
     .lane-head   { font-size: 11.5px; font-weight: 700; }
+    /* heading colour, combined with lane-head: class="lane-head head-accent" */
+    .head-accent { fill: #d55e00; }
+    .head-sage   { fill: #55664a; }
+    .head-mist   { fill: #4d6275; }
+    .head-clay   { fill: #8a5546; }
     .cell        { font-size: 11px; }
     .cell-muted  { font-size: 11px; fill: #666664; }
     .cell-faint  { font-size: 11px; fill: #9c9a92; }

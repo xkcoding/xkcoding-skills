@@ -83,6 +83,23 @@
 
 列宽按内容定，列与列之间留 14–20px。中间那一列最宽，焦点节点通常放在这里。
 
+**上色。** 三列是并列的分组，按「色板 → 按上下文选色」处理：
+
+- 没有焦点：每列一个底色，面板写 `data-group`，列头用 `lane-head head-accent`（坐标取自 `examples/overview.svg`）：
+
+```svg
+<rect class="panel-sage" data-group="触发" x="24" y="24" width="152" height="272" rx="10"/>
+<text class="lane-head head-accent" x="100" y="50" text-anchor="middle">什么会启动一次运行</text>
+<rect class="panel-mist" data-group="运行" x="190" y="24" width="330" height="272" rx="10"/>
+<text class="lane-head head-accent" x="355" y="50" text-anchor="middle">运行时用到什么</text>
+<rect class="panel-clay" data-group="产出" x="534" y="24" width="152" height="272" rx="10"/>
+<text class="lane-head head-accent" x="610" y="50" text-anchor="middle">运行产出什么</text>
+```
+
+- 有焦点：列可以照样上底色，但列头不能用 `head-accent`，改用同色系标题（`lane-head head-sage` 等）或保持 `lane-head`。强调色是石板蓝时，别让焦点落在雾蓝那一列（光晕会看不出来，`palette.py check` 会警告）。
+- 要打印或灰度阅读：三列改用色阶，按流向由浅到深 `tier-1` / `tier-2` / `tier-3`，不写 `data-group`。
+- 上了底色的泳道里，存储照样用白底行卡（下一段的理由同样成立）。
+
 泳道里的存储不要用米色面板：它和米色泳道同色，整块会看不见（2026-12 画外卖平台概览时，「订单库」就这样消失了）。改用白底浅描边的行卡：
 
 ```svg
@@ -197,7 +214,25 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/route.py" "732,213 732,316 100,316 100,241"
 
 - 层与层之间留 16px。单行组件的层高 84，放分组卡片的层高 152。
 - 数据层的存储用白色行卡（`row`，56 高），不要用米色面板，理由同泳道。
-- 每个域卡片里放 4–6 个服务名，多了就写「…等 N 个」。焦点域只有一个；没有焦点时所有卡片都用 `row`、服务名都用 `cell-muted`。
+- 每个域卡片里放 4–6 个服务名，多了就写「…等 N 个」。焦点域只有一个；有焦点域时其余卡片都用 `row`、不上底色（焦点落在其中一个分组上，分组之间就不再平等），层名用 `lane-head`。
+- 没有焦点：2–3 个域卡片各用一个底色 `card-*`，写 `data-group`，服务名仍用 `cell-muted`；层名和「横切能力」用 `lane-head head-accent`。超过 3 个域时卡片都用 `row`，不上底色。完整的图见 `examples/layered-overview.svg`：
+
+```svg
+<rect class="panel" x="24" y="124" width="900" height="152" rx="10"/>
+<text class="lane-head head-accent" x="44" y="152">业务层</text>
+<text class="role" x="44" y="169">按业务域分组</text>
+<!-- 只有三个域时卡片放宽到 230，间距 14，三张正好铺满这一层 -->
+<rect class="card-sage" data-group="用户域" x="190" y="140" width="230" height="118" rx="9"/>
+<text class="name" x="206" y="164">用户域</text>
+<text class="cell-muted" x="206" y="192">用户</text>
+<text class="cell-muted" x="302" y="192">会员</text>
+<rect class="card-mist" data-group="交易域" x="434" y="140" width="230" height="118" rx="9"/>
+<text class="name" x="450" y="164">交易域</text>
+<text class="cell-muted" x="450" y="192">购物车</text>
+<text class="cell-muted" x="546" y="192">订单</text>
+```
+
+- 想按层的先后上色（要打印，或者这张图就是要讲从接入到数据的顺序）：层面板由上到下用 `tier-1` … `tier-4`，层里的域卡片可以照样用 `card-*`；这时层名用强调色还是墨色，看图里有没有焦点。
 
 ## 扇出与汇总
 

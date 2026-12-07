@@ -1,7 +1,7 @@
 ---
 name: editorial-diagram
 description: >-
-  Draws explanatory technical diagrams (flow, mechanism, data-structure, timeline, layered system overview) as SVG + @2x PNG in a warm editorial style: white canvas, warm beige panels, one orange accent, sans-serif labels, rounded cards, concrete example rows instead of abstract boxes — the look of Anthropic's engineering-article figures such as "Building always-on agents" (2026-11). Can also turn a finished figure into a seamlessly looping animated GIF / MP4 where packets carry data along the connectors, rows appear and states flip.
+  Draws explanatory technical diagrams (flow, mechanism, data-structure, timeline, layered system overview) as SVG + @2x PNG in a warm editorial style: white canvas, warm beige panels, one accent (orange by default), soft group tints, sans-serif labels, rounded cards, concrete example rows instead of abstract boxes — the look of Anthropic's engineering-article figures such as "Building always-on agents" (2026-11). Can also turn a finished figure into a seamlessly looping animated GIF / MP4 where packets carry data along the connectors, rows appear and states flip.
   Use when the user wants a diagram, 配图, 动图 or 动态流程图 in this style: says 暖调 / 编辑风 / always-on 那种图 / Anthropic 那种配图 / editorial diagram / animated diagram / 让这张图动起来 / 和之前那组图一个风格, or asks to redraw an existing figure to match it. For dark-theme or multi-colour category diagrams, deployment topologies and full call graphs use baoyu-diagram or draw.io instead; for painted or AI-generated illustrations use an image-generation skill.
 metadata:
   author: xkcoding
@@ -16,12 +16,13 @@ metadata:
 
 这六条决定了图像不像，改图时先对照它们。
 
-1. **只有一个强调色。** 橙色 `#d55e00` 只用在三处：这张图讲的那个东西、正在讲的那条流程、需要读者注意的状态。其余全部是中性的黑灰。一张图里通常只有 1 个橙色节点，最多 2 个。焦点按这张图在上下文里要讲什么来定；中立的总览（几层、几个域并列，没有哪个是主角）可以一个橙色节点都没有，橙色只留给主线，或者干脆不用。想再加一种颜色来区分类别时，改用面板、虚线或灰度来区分。原图里没有第二种颜色。
+1. **只有一个强调色，分组靠淡底色或色阶。** 强调色默认是橙色 `#d55e00`，只用在三处：这张图讲的那个东西、正在讲的那条流程、需要读者注意的状态。一张图里通常只有 1 个橙色节点，最多 2 个。焦点按这张图在上下文里要讲什么来定。没有主角的图（几层、几个域并列的总览）不放橙色节点，橙色改给分组或层的标题当路标，整张图不能只剩黑白米。2–3 个并列的分组各用一个低饱和底色，有先后的分组用米色色阶；强调色的色相可以随投放地换。判断方法见「色板 → 按上下文选色」。色池之外没有颜色：想再区分更多类别时，改用面板、虚线或灰度。
 2. **层级靠表面区分，不靠颜色。**
    - 白底黑框：参与者或组件（Run、Worker）
    - 白底橙框、橙色名字：焦点组件
    - 浅橙底橙框，外面套一圈淡橙色光晕：动画里"当前这一步"的组件
    - 米色面板、无边框：存储、容器、上下文。标题和类型名写在同一行，标题橙色粗体，类型名灰色，比如「Event inbox  Database table」
+   - 淡底色面板或卡片（鼠尾草、雾蓝、陶土粉）：2–3 个并列的分组，比如泳道、业务域；米色色阶：有先后的分组，比如从接入层到数据层
    - 面板里的白色行卡、浅灰描边：一条条记录
    - 浅灰框、灰字：没走到的分支，或不选的选项
    - 虚线：可选、异步、延后、被丢弃的东西。灰色虚线表示被丢弃，橙色虚线表示等待用户确认或唤醒
@@ -55,8 +56,10 @@ metadata:
 | `assets/template.svg` | 每张图都从这里起手，`<style>` 和 `<defs>` 原样保留 |
 | [references/components.md](references/components.md) | 写某个组件（表格面板、票据卡片、泳道、时序图、分层全景、扇出与汇总、连线、图表、图例）前查它的尺寸和写法 |
 | `scripts/route.py` | 画折线时：按途经点生成带圆角的 path，见 components.md「连线」 |
+| `scripts/palette.py` | 交付前校验配色；一组图记录配色；换强调色。见「色板 → 配色工具」 |
 | `examples/timers.svg` | 对照原图校准：改样式表之前，先确认改完后这张图还和原图一致 |
 | `examples/osmosis-sync.svg`、`examples/overview.svg` | 中文图起手：流程加表格面板；泳道系统总览 |
+| `examples/layered-overview.svg`、`examples/palette.json` | 没有焦点的图起手：分层全景，三个业务域用底色，层名用强调色；`palette.json` 是它的配色记录，格式照它写 |
 | `scripts/animate.py` | 做动图时：校验时间线、出关键帧拼图、合成 GIF / MP4，见「动图」 |
 | [references/animation.md](references/animation.md) | 写动图的时间线前：字段、每个动作的参数、警告的含义、命令 |
 | `examples/*.anim.json` | 两张中文示例的时间线：osmosis-sync 讲数据怎么流动（入队、扫读、合并、计数），overview 照原文动图的编排；时长都由 `retime` 分配 |
@@ -80,6 +83,62 @@ metadata:
 | 光晕（橙色淡化） | `#f3cfb3` |
 | 人形高亮（动图里轮到用户） | `#b85205` |
 | 激活节点底色、面积图填充 | `#fdf1e8` / `#fcefe5` |
+
+中性色和橙色一族取自原图像素；下面的分组底色、色阶和另两族强调色是 2026-12 用户在对比页里选定的（同一张泳道图、同一张分层图按七种方案渲染后挑选）。文中说「橙色」都指强调色，整组图换了强调色就跟着换。
+
+**分组底色**：给 2–3 个并列的分组用。只上底色，描边和文字仍是墨色。
+
+| 名字 | 底色 | 卡片描边 | 同色系标题 | class |
+|---|---|---|---|---|
+| 鼠尾草 | `#e6ebdf` | `#cfd8c4` | `#55664a` | `panel-sage` / `card-sage` / `head-sage` |
+| 雾蓝 | `#e3e9ef` | `#c9d4df` | `#4d6275` | `panel-mist` / `card-mist` / `head-mist` |
+| 陶土粉 | `#f1e5e1` | `#e2cdc6` | `#8a5546` | `panel-clay` / `card-clay` / `head-clay` |
+
+`panel-*` 用在泳道、层这类面板上，`card-*` 用在面板里的分组卡片上（比如分层全景里的业务域），`head-*` 是标题的字色。
+
+**色阶**：给有先后或高低的分组用，由浅到深：`tier-1` `#f6f4ef`、`tier-2` `#f1efe8`（就是米色面板）、`tier-3` `#ebe8de`、`tier-4` `#e5e1d4`。
+
+**标题用强调色**：`head-accent`，和 `lane-head` 写在一起：`class="lane-head head-accent"`。
+
+**三族强调色**：一组图只用一族，换色时 5 个值一起换（`palette.py accent`）。
+
+| 名字 | 强调 | 光晕 | 激活底色 | 面积填充 | 人形高亮 |
+|---|---|---|---|---|---|
+| 橙（默认） | `#d55e00` | `#f3cfb3` | `#fdf1e8` | `#fcefe5` | `#b85205` |
+| 石板蓝 | `#2f5d8a` | `#c7d6e6` | `#edf2f8` | `#ecf1f7` | `#244a70` |
+| 橄榄 | `#6b7a2e` | `#d9dfc0` | `#f3f5ea` | `#f2f4e8` | `#56621f` |
+
+### 按上下文选色
+
+色池是固定的，不在色池里的颜色不用；用哪些手段、给哪个分组配哪个色，按下面的顺序判断：
+
+| 先看 | 情况 | 做法 |
+|---|---|---|
+| 有没有焦点 | 有 | 强调色给焦点和主线。标题用墨色；分组上了底色时，也可以用同色系标题 `head-*`，但不能用 `head-accent` |
+| | 没有 | 节点和连线都保持中性，分组或层的标题用 `lane-head head-accent`。整张图不能只剩黑白米 |
+| 分组 | 2–3 个并列、彼此平等（泳道、业务域） | 每组一个底色。上了底色的面板或卡片写 `data-group="<分组名>"` |
+| | 超过 3 个并列 | 都不上底色 |
+| | 有先后或高低（接入层到数据层、阶段 1 到 3） | 色阶，由浅到深。同一张图里不和 `panel-*` 混用；色阶面板里放 `card-*` 可以 |
+| | 没有分组 | 只用米色面板 |
+| 投放地 | 有自己的主色，或用户要求换色 | 整组图换成色池里最接近的强调色；都不接近就保持橙色，并告诉用户 |
+| | 要打印、放进 PDF、灰度阅读 | 分组用色阶，不用底色 |
+| 一组图 | 同目录已经有 `palette.json` | 先读它：强调色、每个分组的底色都照记录用 |
+
+石板蓝的光晕在雾蓝底色上很淡：石板蓝的焦点正好落在雾蓝分组里时，焦点只剩描边能认出来（2026-12 实测；橙色焦点落在陶土粉里没有这个问题）。`check` 会就这种情况给出警告，可以给那个分组换个底色。
+
+### 配色工具
+
+```bash
+P="${CLAUDE_SKILL_DIR}/scripts/palette.py"
+python3 "$P" check  <name>.svg [--series diagram/palette.json]   # 交付前跑；只读，问题一次报全
+python3 "$P" record <name>.svg                                   # 一组图每交付一张就记一次，写到图同目录的 palette.json
+python3 "$P" accent <name>.svg slate                             # 整套换强调色（默认原地改写，-o 另存）
+python3 "$P" list                                                # 色池
+```
+
+- `check` 报错就改图重跑，直到通过；警告可以接受，也可以照提示改。
+- `record` 冲突时拒绝写入，说明这张图和前面几张的配色不一致：改图，不改记录。记录里最多 3 个分组有底色，后来出现的分组在这组图里都不上底色。
+- 强调色最好在画第一张之前定下来。已经画了几张再换：对每一张跑 `accent`，再把 `palette.json` 里的 `"accent"` 改成新名字，然后每张重跑 `check --series`。
 
 ## 字号与尺寸
 
@@ -135,9 +194,9 @@ sh "${CLAUDE_SKILL_DIR}/scripts/preflight.sh"
 
 1. **先想清楚这张图只讲哪一件事：** 焦点是谁，主线是哪几步。焦点不止一个就拆成几张图。原文 8 张图，每张只讲一个组件。
 2. 复制 `assets/template.svg`，`<style>` 和 `<defs>` 原样保留，清掉演示内容。组件的写法查 [references/components.md](references/components.md)；折线用 `scripts/route.py` 生成。版式相近的可以从 `examples/` 里拿一张起手。
-3. 上色只用样式表里的 class，不要在元素上直接写 `fill` / `stroke` 颜色。唯一的例外是图标上的小实心三角。想用一种新颜色时，先回去看原则 1。
-4. 按下面的方法渲染 PNG，然后**用 Read 打开 PNG 看一遍**：文字有没有出框或压到线，标签和箭头有没有打架，橙色是不是只落在焦点上。有问题就改 SVG 重新渲染，直到干净为止。不看图就交付，十有八九会有文字压线。
-5. 交付 `<name>.svg` 和 `<name>@2x.png`，默认保存在输入文件同目录下的 `diagram/`。要放进 Obsidian 笔记、走 CDN 的话，交给 md-image-rehost，带 `--lossless`。
+3. 上色只用样式表里的 class，不要在元素上直接写 `fill` / `stroke` 颜色。唯一的例外是图标上的小实心三角。用哪些颜色按「色板 → 按上下文选色」判断；同一组图先读同目录的 `palette.json`。想用色池之外的颜色时，先回去看原则 1。
+4. 按下面的方法渲染 PNG，然后**用 Read 打开 PNG 看一遍**：文字有没有出框或压到线，标签和箭头有没有打架，橙色是不是只落在焦点上（没有焦点时只落在标题上）。有问题就改 SVG 重新渲染，直到干净为止。不看图就交付，十有八九会有文字压线。
+5. 跑 `palette.py check`（同一组图加 `--series`），通过后交付 `<name>.svg` 和 `<name>@2x.png`，默认保存在输入文件同目录下的 `diagram/`；同一组图每交付一张就 `palette.py record` 一次。要放进 Obsidian 笔记、走 CDN 的话，交给 md-image-rehost，带 `--lossless`。
 
 ## 渲染
 
