@@ -75,13 +75,14 @@
 |---|---|
 | 元素上不写颜色 | 除 `<style>`、marker 的 `<path>` 与图标小三角外，元素带 `fill` / `stroke` 颜色值即报错 |
 | 只用色池里的 class | class 名不在模板样式表里即报错 |
+| class 在图自己的样式表里有规则 | 用到的模板 class 在图的 `<style>` 里找不到即报错（旧图套新 class 会渲染成黑块） |
 | 底色不超过 3 个 | 统计 `panel-*` / `card-*` / `head-*` 用到的不同色名 |
 | 色阶与底色不叠用 | 同一张图里 `tier-*` 与 `panel-*` 同时出现即报错（`card-*` 放在色阶面板里允许） |
-| 有焦点时标题不用强调色 | 存在 `node-focus` / `node-active` / `group-focus` / `name-accent` 且存在 `head-accent` |
+| 有焦点时标题不用强调色 | 存在把强调色放在主体上的 class（`node-focus` / `node-active` / `group-focus` / `name-accent` / `flow-accent` / `flow-wake` / `group-ask` / `status-on` / `glyph-active` / `callout` / `dot`）且存在 `head-accent`；标题类与装饰类（`panel-title`、`step`、`big`、`glyph-line`、`area`）不算焦点 |
 | 两种标题上色不混用 | `head-accent` 与 `head-sage` 等同时出现 |
-| 没有主角的图要有颜色 | 没有焦点类 class，且图里有 `lane-head`，但没有一个带 `head-accent` |
+| 没有主角的图要有颜色 | 没有焦点类 class 时，每个 `lane-head` 都要带 `head-accent`，逐个报缺的；没有标题也没有任何带颜色的 class 时报「整张图没有颜色」 |
 | 上色元素要有分组名 | 带 `panel-*` / `card-*` 的元素缺 `data-group` |
-| 与记录一致 | 给了 `--series` 时比对强调色与每个分组的底色 |
+| 与记录一致 | 给了 `--series` 时比对强调色与每个分组的底色；记录文件还不存在（一组图的第一张）时只给警告 |
 
 `check` 只读不写，所有问题一次报全，有问题以 1 退出。
 

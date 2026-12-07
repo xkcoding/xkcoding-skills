@@ -47,7 +47,7 @@ When groups have an order or a rank (layers from entry to data, stages one to th
 - **THEN** the palette check SHALL fail and name the panels
 
 ### Requirement: Headings yield the accent to a focus
-When a figure has a focal element in the accent colour, group headings SHALL NOT also be in the accent colour; they SHALL use the heading ink of their tint or plain ink. Accent headings and tint-ink headings SHALL NOT appear in the same figure.
+When a figure puts the accent on a subject (a focal element, the main flow, or a state that needs attention), group headings SHALL NOT also be in the accent colour; they SHALL use the heading ink of their tint or plain ink. Accent headings and tint-ink headings SHALL NOT appear in the same figure.
 
 #### Scenario: Focused figure with tinted lanes
 - **WHEN** a swimlane figure highlights the event inbox and its lanes are tinted
@@ -83,7 +83,7 @@ For a set of figures, the accent and the mapping from group names to tints SHALL
 - **THEN** the palette check SHALL fail and name the group, the recorded tint and the tint found
 
 ### Requirement: The palette rules are checked by a tool
-A tool SHALL check a figure against the palette rules and report every violation at once: colour written on elements, classes outside the pool, more than three tints, ladder and tints on the same panels, accent headings next to an accent focus, accent headings next to tint-ink headings, a tinted element without a group name, and disagreement with the set's record. The check SHALL change nothing.
+A tool SHALL check a figure against the palette rules and report every violation at once: colour written on elements, classes outside the pool, classes missing from the figure's own stylesheet, more than three tints, ladder and tints on the same panels, accent headings next to an accent focus, accent headings next to tint-ink headings, a tinted element without a group name, and disagreement with the set's record. The check SHALL change nothing.
 
 #### Scenario: Clean figure
 - **WHEN** the check runs on a neutral overview with three tinted lanes and accent headings
@@ -92,6 +92,14 @@ A tool SHALL check a figure against the palette rules and report every violation
 #### Scenario: Several problems
 - **WHEN** a figure has a fourth tint and a tinted card without a group name
 - **THEN** the check SHALL report both problems in one run and change no file
+
+#### Scenario: First figure of a set
+- **WHEN** the check is given a set's record that does not exist yet
+- **THEN** it SHALL check the figure as usual and report the missing record as a warning, not a failure
+
+#### Scenario: Older figure given a new class
+- **WHEN** a figure whose stylesheet predates the tints gives a lane `panel-sage`
+- **THEN** the check SHALL fail and name the class that has no rule in the figure's stylesheet
 
 ### Requirement: Existing figures keep rendering the same
 Adding the pool to the stylesheet SHALL NOT change the value of any class that existed before, so a figure drawn before this change SHALL render the same with the new stylesheet.

@@ -21,8 +21,8 @@
     .perforation { stroke: #9c9a92; stroke-width: 1; stroke-dasharray: 3 3; }
     .area        { fill: #fcefe5; }
 
-    /* groups: 2–3 parallel groups get a tint (sage / mist / clay), ordered groups get a ladder step.
-       Tinted panels and cards carry a data-group attribute naming the group. */
+    /* 分组：2–3 个并列的分组各用一个底色（sage / mist / clay），有先后的分组用色阶 tier-1…4。
+       上了底色的面板和卡片要写 data-group 属性，值是分组名。 */
     .panel-sage  { fill: #e6ebdf; }
     .panel-mist  { fill: #e3e9ef; }
     .panel-clay  { fill: #f1e5e1; }
@@ -50,7 +50,7 @@
     .panel-type  { font-size: 11px; fill: #666664; }
     .col-head    { font-size: 11px; font-weight: 700; fill: #55554f; }
     .lane-head   { font-size: 11.5px; font-weight: 700; }
-    /* heading colour, combined with lane-head: class="lane-head head-accent" */
+    /* 标题字色，和 lane-head 写在一起：class="lane-head head-accent" */
     .head-accent { fill: #d55e00; }
     .head-sage   { fill: #55664a; }
     .head-mist   { fill: #4d6275; }

@@ -36,7 +36,10 @@ ACCENTS = {
 DEFAULT_ACCENT = "orange"
 TINTS = ("sage", "mist", "clay")
 INK = "#1f1f1e"
-FOCUS_CLASSES = ("node-focus", "node-active", "group-focus", "name-accent")
+# 把强调色放在主体上的 class：焦点节点、正在讲的主线、需要注意的状态。出现任何一个，这张图就算「有焦点」。
+# 标题（head-accent、panel-title）和随之而来的装饰（step 跟着 flow-accent、big、glyph-line、area）不算。
+FOCUS_CLASSES = ("node-focus", "node-active", "group-focus", "name-accent",
+                 "flow-accent", "flow-wake", "group-ask", "status-on", "glyph-active", "callout", "dot")
 MAX_GROUPS = 3
 # 强调色与底色同色系时，落在该底色面板里的焦点光晕会变得很淡（2026-12 实测：石板蓝光晕在雾蓝面板上几乎看不见，
 # 焦点仍可由描边认出；橙色光晕在陶土粉面板上清楚）。只对这种组合、且焦点确实在面板里时警告。
@@ -134,13 +137,31 @@ def cmd_accent(args) -> None:
 
 # ---------------------------------------------------------------- check
 
-COLOR_RE = re.compile(r"^(#[0-9a-f]{3,8}|rgba?\(.*\)|hsla?\(.*\)|[a-z]+)$", re.I)
-NOT_COLORS = {"none", "currentcolor", "transparent", "inherit"}
+COLOR_FUNC_RE = re.compile(r"^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(.*\))$", re.I)
+# CSS 颜色名（CSS Color Module Level 4）；不在表里的词（如 SMIL 的 fill="freeze"）不算颜色
+NAMED_COLOURS = set("""
+aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood
+cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray
+darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen
+darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue
+firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew
+hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan
+lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray
+lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue
+mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred
+midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid
+palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple
+rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue
+slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white
+whitesmoke yellow yellowgreen
+""".split())
+COLOUR_PROPS = ("fill", "stroke", "stop-color", "flood-color", "lighting-color", "color")
+SMIL_TAGS = {"animate", "set", "animateTransform", "animateMotion", "animateColor"}  # 它们的 fill 是时间语义，不是颜色
 
 
 def is_colour(value: str) -> bool:
     v = value.strip().lower()
-    return bool(v) and v not in NOT_COLORS and not v.startswith("url(") and bool(COLOR_RE.match(v))
+    return bool(COLOR_FUNC_RE.match(v)) or v in NAMED_COLOURS
 
 
 def local(tag: str) -> str:
@@ -153,11 +174,11 @@ def label(el) -> str:
         bits.append(f"#{el.get('id')}")
     if el.get("class"):
         bits.append("." + ".".join(el.get("class").split()))
-    for k in ("x", "y", "d"):
-        if el.get(k):
-            v = el.get(k)
-            bits.append(f"{k}={v[:24]}{'…' if len(v) > 24 else ''}")
-            break
+    if el.get("x") is not None or el.get("y") is not None:
+        bits.append(f"x={el.get('x', '0')} y={el.get('y', '0')}")
+    elif el.get("d"):
+        v = el.get("d")
+        bits.append(f"d={v[:24]}{'…' if len(v) > 24 else ''}")
     return " ".join(bits)
 
 
@@ -179,22 +200,27 @@ def analyse(path: str) -> dict:
     fams = accent_families(text)
     accent = fams[0] if len(fams) == 1 else None
     parents = {c: p for p in root.iter() for c in p}
-    facts = {"text": text, "root": root, "families": fams, "accent": accent,
+    own_style = "".join(s.text or "" for s in root.iter(f"{{{SVG_NS}}}style"))
+    facts = {"text": text, "root": root, "parents": parents, "families": fams, "accent": accent,
+             "own_css": css_rules(own_style),
              "inline": [], "classes": {}, "tinted": [], "groupless": [], "heads": [],
              "tiers": [], "panel_tints": []}
+    accent_value = ACCENTS[accent]["accent"] if accent else None
     for el in root.iter():
         tag = local(el.tag)
         if tag in ("style", "svg"):
             continue
         in_marker = any(local(a.tag) == "marker" for a in _ancestors(el, parents))
-        for prop in ("fill", "stroke"):
+        for prop in COLOUR_PROPS:
             v = el.get(prop)
-            if v and is_colour(v) and not in_marker and not is_icon_triangle(el, v, ACCENTS[accent]["accent"] if accent else None):
+            if prop == "fill" and tag in SMIL_TAGS:
+                continue
+            if v and is_colour(v) and not in_marker and not is_icon_triangle(el, v, accent_value):
                 facts["inline"].append(f"{label(el)} 写了 {prop}=\"{v}\"")
         st = el.get("style")
-        if st and re.search(r"(fill|stroke)\s*:\s*[^;]+", st):
-            for prop, v in re.findall(r"(fill|stroke)\s*:\s*([^;]+)", st):
-                if is_colour(v):
+        if st:
+            for prop, v in re.findall(r"(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)", st):
+                if prop.lower() in COLOUR_PROPS and is_colour(v):
                     facts["inline"].append(f"{label(el)} 的 style 里写了 {prop}: {v.strip()}")
         cls = (el.get("class") or "").split()
         for c in cls:
@@ -218,15 +244,37 @@ def analyse(path: str) -> dict:
     return facts
 
 
-def rect_box(el):
-    """rect 的 (x0, y0, x1, y1)；不是 rect 或缺尺寸时返回 None。"""
+def offset(el, parents):
+    """el 与祖先的 translate 累加；遇到其他变换（scale、rotate、matrix）算不出画布坐标，返回 None。"""
+    dx = dy = 0.0
+    node = el
+    while node is not None:
+        tr = (node.get("transform") or "").strip()
+        if tr:
+            parts = re.findall(r"(\w+)\s*\(([^)]*)\)", tr)
+            if not parts or any(name != "translate" for name, _ in parts):
+                return None
+            for _, args in parts:
+                nums = [float(v) for v in re.split(r"[\s,]+", args.strip()) if v]
+                dx += nums[0] if nums else 0.0
+                dy += nums[1] if len(nums) > 1 else 0.0
+        node = parents.get(node)
+    return dx, dy
+
+
+def rect_box(el, parents=None):
+    """rect 在画布上的 (x0, y0, x1, y1)（计入祖先的 translate）；不是 rect、缺尺寸或有其他变换时返回 None。"""
     if local(el.tag) != "rect":
         return None
     try:
         x, y = float(el.get("x", 0)), float(el.get("y", 0))
-        return (x, y, x + float(el.get("width")), y + float(el.get("height")))
+        w, h = float(el.get("width")), float(el.get("height"))
     except (TypeError, ValueError):
         return None
+    d = offset(el, parents or {})
+    if d is None:
+        return None
+    return (x + d[0], y + d[1], x + d[0] + w, y + d[1] + h)
 
 
 def _ancestors(el, parents):
@@ -259,6 +307,10 @@ def run_check(path: str, series: str | None) -> dict:
     unknown = sorted(c for c in f["classes"] if c not in tpl)
     if unknown:
         errors.append(f"这些 class 不在模板的色池里：{', '.join(unknown)}")
+    undefined = sorted(c for c in f["classes"] if c in tpl and c not in f["own_css"])
+    if undefined:
+        errors.append(f"这些 class 在这张图自己的样式表里没有规则，渲染会退回默认样式（面板会变成黑块）：{', '.join(undefined)}；"
+                      "把图的 <style> 换成模板现在的样式表")
 
     # 分组 → 底色
     mapping, by_tint = {}, {}
@@ -289,27 +341,36 @@ def run_check(path: str, series: str | None) -> dict:
 
     if not focus:
         heads = f["classes"].get("lane-head", [])
-        if heads and not head_accent:
-            errors.append("没有焦点的图，分组 / 层的标题要用强调色（class=\"lane-head head-accent\"）："
-                          + "；".join(label(el) for el in heads[:4]))
+        plain = [el for el in heads if "head-accent" not in (el.get("class") or "").split()]
+        if plain:
+            errors.append("没有焦点的图，分组 / 层的标题都要用强调色（class=\"lane-head head-accent\"），这些没有："
+                          + "；".join(label(el) for el in plain))
         colourful = colourful_classes(tpl)
         if not heads and not any(c in colourful for c in f["classes"]):
             errors.append("整张图没有颜色：没有焦点、没有强调色的线或标题，也没有分组底色")
 
+    # 光晕变淡：按画布坐标（计入祖先的 translate）判断焦点是否落在该底色的面板里；同一分组同一焦点只报一次。
+    # 节点或面板带 scale / rotate / matrix 变换时算不出位置，不报。
+    seen = set()
     for g, tint, panel in f["tinted"]:
         if (f["accent"], tint) not in FAINT_HALO:
             continue
-        box = rect_box(panel)
+        box = rect_box(panel, f["parents"])
         for c in ("node-active", "node-focus"):
             for el in f["classes"].get(c, []):
-                nb = rect_box(el)
-                if box and nb and box[0] <= nb[0] and box[1] <= nb[1] and nb[2] <= box[2] and nb[3] <= box[3]:
+                nb = rect_box(el, f["parents"])
+                if (g, id(el)) in seen or not (box and nb):
+                    continue
+                if box[0] <= nb[0] and box[1] <= nb[1] and nb[2] <= box[2] and nb[3] <= box[3]:
+                    seen.add((g, id(el)))
                     warnings.append(f"焦点 {label(el)} 落在 {tint} 底色的分组「{g}」里，{f['accent']} 的光晕在这个底色上很淡；"
                                     f"可以给「{g}」换一个底色，或者接受只靠描边突出焦点")
 
     record = None
     if series:
-        record = load_record(series, must_exist=True)
+        if not Path(series).exists():
+            warnings.append(f"还没有配色记录 {series}：这是这组图的第一张，通过检查后用 record 生成")
+        record = load_record(series)
         if record.get("accent") and f["accent"] and record["accent"] != f["accent"]:
             errors.append(f"强调色和这组图的记录不一致：记录是 {record['accent']}，这张图是 {f['accent']}")
         rec_groups = record.get("groups", {})

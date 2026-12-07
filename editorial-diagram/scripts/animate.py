@@ -309,6 +309,10 @@ class Scene:
             # 模板是橙色一族；图换过强调色时，把补进来的声明翻译成图自己的那一族（认不出就按橙色补）
             fams = accent_families(style.text or "")
             fam = fams[0] if len(fams) == 1 else DEFAULT_ACCENT
+            if len(fams) > 1:
+                self.warnings.append({"code": "accent_ambiguous", "ids": [], "t": [0, 0],
+                                      "message": f"样式表里同时有 {' 和 '.join(fams)} 两族强调色，补进来的 {', '.join(missing)} 按橙色补；"
+                                                 "先用 palette.py accent 把图统一成一族"})
             def translate(decl):
                 for r in ROLES:
                     decl = re.sub(re.escape(ACCENTS[DEFAULT_ACCENT][r]), ACCENTS[fam][r], decl, flags=re.I)
