@@ -60,17 +60,18 @@
 
 ### editorial-diagram（New）
 
-暖调编辑风示意图（可出动图）：白底、米色面板、单一橙色强调、无衬线字、圆角卡片、用真实样例行代替空框，风格取自 Anthropic《Building always-on agents》配图。SVG 只用内嵌样式表上色（不用 `var()`），@2x PNG 由 `rsvg-convert`（librsvg）渲染；第一次画图前由脚本检查渲染器、Inter 字体和 ffmpeg，缺了只问不装。没说静态图还是动图时先按上下文推荐、让用户选。动图由 `animate.py` 按声明式时间线逐帧渲染：模型负责编排（每一拍讲什么、用哪些有含义的动作），脚本负责校验、关键帧拼图和合成，首尾两帧必须一致。每拍时长按观众的注意力分配（`retime`），不照搬原文的节奏；折线由 `route.py` 按途经点生成。
+暖调编辑风示意图（可出动图）：白底、米色面板、一个强调色（默认橙色）、无衬线字、圆角卡片、用真实样例行代替空框，风格取自 Anthropic《Building always-on agents》配图。配色按上下文从固定色池里选：有焦点时强调色给焦点，没有焦点时给分组 / 层的标题；2–3 个并列分组用低饱和底色（鼠尾草 / 雾蓝 / 陶土粉），有先后的分组用米色色阶；投放地有主色时整组图换强调色（橙 / 石板蓝 / 橄榄），打印时退回色阶；一组图的配色记在 `palette.json` 里保持一致，由 `palette.py` 校验。SVG 只用内嵌样式表上色（不用 `var()`），@2x PNG 由 `rsvg-convert`（librsvg）渲染；第一次画图前由脚本检查渲染器、Inter 字体和 ffmpeg，缺了只问不装。没说静态图还是动图时先按上下文推荐、让用户选。动图由 `animate.py` 按声明式时间线逐帧渲染：模型负责编排（每一拍讲什么、用哪些有含义的动作），脚本负责校验、关键帧拼图和合成，首尾两帧必须一致。每拍时长按观众的注意力分配（`retime`），不照搬原文的节奏；折线由 `route.py` 按途经点生成。
 
 **结构**：
-- `editorial-diagram/SKILL.md` — 六条风格原则、适用边界（7 个业务场景实测）、色板（像素取色）、字号尺寸、先定形态、流程（渲染后必须看图）、动图
+- `editorial-diagram/SKILL.md` — 六条风格原则、适用边界（7 个业务场景实测）、色板（像素取色 + 用户对比选定的底色、色阶、三族强调色）与按上下文选色、字号尺寸、先定形态、流程（渲染后必须看图）、动图
 - `editorial-diagram/scripts/preflight.sh` — 第一次画图前的检查：`rsvg-convert` 在不在、渲染器能不能用上 Inter（实际渲染比对，不信 `fc-match`）、有没有 `ffmpeg`
 - `editorial-diagram/scripts/animate.py` — 动图：`check` / `preview` / `render` / `retime`（按注意力分配时长），纯 Python 标准库，兼容 3.9，每个子命令输出一个 JSON；透明度一律走外套 `<g>`（样式表优先于属性）
 - `editorial-diagram/scripts/route.py` — 途经点 → 带圆角的直角折线 path（JSON 输出）
-- `editorial-diagram/assets/template.svg` — 唯一定义颜色的样式表 + 箭头 marker
+- `editorial-diagram/scripts/palette.py` — 配色：`check`（配色规则校验，只读）/ `record`（一组图的 `palette.json`）/ `accent`（强调色 5 个值整套替换）/ `list`；强调色三族只在这里定义，`animate.py` 补 class 时从这里取，跟随图的强调色
+- `editorial-diagram/assets/template.svg` — 唯一定义颜色的样式表（含分组底色、色阶、标题上色的 class）+ 箭头 marker
 - `editorial-diagram/references/components.md` — 节点、表格面板、票据卡片、泳道、时序图、分层全景、扇出与汇总、连线、图表、图例的写法
 - `editorial-diagram/references/animation.md` — 时间线字段、12 个动作的参数与含义、时长怎么定（依据与规则）、警告、命令与输出
-- `editorial-diagram/examples/` — `timers.svg`（照原图复刻，用于校准）、`osmosis-sync.svg`、`overview.svg`（中文示例）；两张中文示例附 `*.anim.json`（osmosis 讲数据流动，overview 照原文动图的编排，时长由 `retime` 分配）
+- `editorial-diagram/examples/` — `timers.svg`（照原图复刻，用于校准）、`osmosis-sync.svg`、`overview.svg`、`layered-overview.svg`（中文示例；后者是没有焦点的分层全景，附配色记录 `palette.json`）；两张中文示例附 `*.anim.json`（osmosis 讲数据流动，overview 照原文动图的编排，时长由 `retime` 分配）
 
 ### md-image-rehost（Stable）
 

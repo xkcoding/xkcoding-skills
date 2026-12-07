@@ -255,7 +255,7 @@ python3 "$A" retime  <name>.svg <name>.anim.json -o <name>.anim.json
 
 输出都是一个 JSON：
 
-- 共有：`ok`、`fps`、`pace`、`seconds`（一轮时长，已乘 pace）、`frames`、`beats`、`injected_classes`（从模板补进帧里的 class）、`warnings`。
+- 共有：`ok`、`fps`、`pace`、`seconds`（一轮时长，已乘 pace）、`frames`、`beats`、`injected_classes`（从模板补进帧里的 class；图换过强调色时，补进来的值按图自己的那一族翻译，认不出强调色就按橙色补，所以换色后的图照常做动图）、`warnings`。
 - `check`：`loop_ok`；首尾不一致时 `errors` 写出第一个不同的元素。
 - `preview`：`sheet`（拼图路径）、`keyframes`（每拍取帧的时刻和 note）、`frames_at`（`--at` 的单帧路径）。
 - `render`：`outputs`（每个文件的路径和字节数）、`width`、`height`、`zoom`、`colors`。

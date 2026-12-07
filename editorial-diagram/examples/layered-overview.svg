@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 500">
+  <!-- 中文示例：没有焦点的分层全景。三个业务域用分组底色（card-*），层名用强调色（lane-head head-accent）；配色记录见 palette.json。 -->
+  <style>
+    text { font-family: 'Inter', 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif; fill: #1f1f1e; }
+
+    /* surfaces */
+    .bg          { fill: #ffffff; }
+    .panel       { fill: #f1efe8; }
+    .node        { fill: #ffffff; stroke: #1f1f1e; stroke-width: 2; }
+    .node-focus  { fill: #ffffff; stroke: #d55e00; stroke-width: 2; }
+    .node-active { fill: #fdf1e8; stroke: #d55e00; stroke-width: 2; }
+    .halo        { fill: #f3cfb3; opacity: 0.55; }
+    .node-muted  { fill: #ffffff; stroke: #dddbd2; stroke-width: 2; }
+    .row         { fill: #ffffff; stroke: #dddbd2; stroke-width: 1.5; }
+    .row-muted   { fill: #faf9f5; stroke: #dddbd2; stroke-width: 1.5; }
+    .row-gone    { fill: none; stroke: #9c9a92; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .group-focus { fill: #ffffff; stroke: #d55e00; stroke-width: 2; }
+    .group-ask   { fill: #ffffff; stroke: #d55e00; stroke-width: 2; stroke-dasharray: 6 4; }
+    .divider     { stroke: #e9e7df; stroke-width: 1.5; }
+    .perforation { stroke: #9c9a92; stroke-width: 1; stroke-dasharray: 3 3; }
+    .area        { fill: #fcefe5; }
+
+    /* 分组：2–3 个并列的分组各用一个底色（sage / mist / clay），有先后的分组用色阶 tier-1…4。
+       上了底色的面板和卡片要写 data-group 属性，值是分组名。 */
+    .panel-sage  { fill: #e6ebdf; }
+    .panel-mist  { fill: #e3e9ef; }
+    .panel-clay  { fill: #f1e5e1; }
+    .card-sage   { fill: #e6ebdf; stroke: #cfd8c4; stroke-width: 1.5; }
+    .card-mist   { fill: #e3e9ef; stroke: #c9d4df; stroke-width: 1.5; }
+    .card-clay   { fill: #f1e5e1; stroke: #e2cdc6; stroke-width: 1.5; }
+    .tier-1      { fill: #f6f4ef; }
+    .tier-2      { fill: #f1efe8; }
+    .tier-3      { fill: #ebe8de; }
+    .tier-4      { fill: #e5e1d4; }
+
+    /* lines */
+    .flow        { fill: none; stroke: #1f1f1e; stroke-width: 2; }
+    .flow-accent { fill: none; stroke: #d55e00; stroke-width: 2.5; }
+    .flow-async  { fill: none; stroke: #1f1f1e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .flow-wake   { fill: none; stroke: #d55e00; stroke-width: 2; stroke-dasharray: 6 5; }
+    .guide       { fill: none; stroke: #9c9a92; stroke-width: 1.2; stroke-dasharray: 4 4; }
+
+    /* text roles */
+    .name        { font-size: 13px; font-weight: 700; }
+    .name-accent { font-size: 13px; font-weight: 700; fill: #d55e00; }
+    .name-muted  { font-size: 13px; font-weight: 700; fill: #666664; }
+    .role        { font-size: 11px; fill: #666664; }
+    .panel-title { font-size: 13px; font-weight: 700; fill: #d55e00; }
+    .panel-type  { font-size: 11px; fill: #666664; }
+    .col-head    { font-size: 11px; font-weight: 700; fill: #55554f; }
+    .lane-head   { font-size: 11.5px; font-weight: 700; }
+    /* 标题字色，和 lane-head 写在一起：class="lane-head head-accent" */
+    .head-accent { fill: #d55e00; }
+    .head-sage   { fill: #55664a; }
+    .head-mist   { fill: #4d6275; }
+    .head-clay   { fill: #8a5546; }
+    .cell        { font-size: 11px; }
+    .cell-muted  { font-size: 11px; fill: #666664; }
+    .cell-faint  { font-size: 11px; fill: #9c9a92; }
+    .status-on   { font-size: 11px; font-weight: 700; fill: #d55e00; }
+    .status-off  { font-size: 11px; fill: #9c9a92; }
+    .step        { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
+    .step-ink    { font-size: 10.5px; font-weight: 700; fill: #1f1f1e; }
+    .note        { font-size: 10px; fill: #666664; }
+    .big         { font-size: 16px; font-weight: 700; fill: #d55e00; }
+    .callout     { font-size: 10.5px; font-weight: 700; fill: #d55e00; }
+    .glyph       { fill: #1f1f1e; }
+    .glyph-active { fill: #b85205; }
+    .glyph-line  { fill: none; stroke: #d55e00; stroke-width: 2; stroke-linecap: round; }
+    .dot         { fill: #d55e00; }
+  </style>
+  <defs>
+    <!-- size in user space: the head stays the same whatever the stroke width -->
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f1f1e"/>
+    </marker>
+    <marker id="head-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d55e00"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="100%" height="100%"/>
+  <rect class="panel" x="24" y="24" width="900" height="84" rx="10"/>
+  <text class="lane-head head-accent" x="44" y="52">接入层</text>
+  <text class="role" x="44" y="69">流量入口</text>
+  <rect class="panel" x="24" y="124" width="900" height="152" rx="10"/>
+  <text class="lane-head head-accent" x="44" y="152">业务层</text>
+  <text class="role" x="44" y="169">按业务域分组</text>
+  <rect class="panel" x="24" y="292" width="900" height="84" rx="10"/>
+  <text class="lane-head head-accent" x="44" y="320">中间件层</text>
+  <text class="role" x="44" y="337">公共组件</text>
+  <rect class="panel" x="24" y="392" width="900" height="84" rx="10"/>
+  <text class="lane-head head-accent" x="44" y="420">数据层</text>
+  <text class="role" x="44" y="437">存储</text>
+  <rect class="node" x="190" y="38" width="166" height="58" rx="10"/>
+  <text class="name" x="273" y="63" text-anchor="middle">CDN</text>
+  <text class="role" x="273" y="81" text-anchor="middle">静态资源</text>
+  <rect class="node" x="370" y="38" width="166" height="58" rx="10"/>
+  <text class="name" x="453" y="63" text-anchor="middle">API 网关</text>
+  <text class="role" x="453" y="81" text-anchor="middle">鉴权 · 限流</text>
+  <rect class="node" x="550" y="38" width="166" height="58" rx="10"/>
+  <text class="name" x="633" y="63" text-anchor="middle">BFF</text>
+  <text class="role" x="633" y="81" text-anchor="middle">按端聚合</text>
+  <rect class="node" x="730" y="38" width="166" height="58" rx="10"/>
+  <text class="name" x="813" y="63" text-anchor="middle">开放平台</text>
+  <text class="role" x="813" y="81" text-anchor="middle">第三方接入</text>
+  <rect class="card-sage" data-group="用户域" x="190" y="140" width="230" height="118" rx="9"/>
+  <text class="name" x="206" y="164">用户域</text>
+  <text class="cell-muted" x="206" y="192">用户</text>
+  <text class="cell-muted" x="302" y="192">会员</text>
+  <text class="cell-muted" x="206" y="218">地址</text>
+  <text class="cell-muted" x="302" y="218">认证</text>
+  <rect class="card-mist" data-group="交易域" x="434" y="140" width="230" height="118" rx="9"/>
+  <text class="name" x="450" y="164">交易域</text>
+  <text class="cell-muted" x="450" y="192">购物车</text>
+  <text class="cell-muted" x="546" y="192">订单</text>
+  <text class="cell-muted" x="450" y="218">支付</text>
+  <text class="cell-muted" x="546" y="218">退款</text>
+  <rect class="card-clay" data-group="内容域" x="678" y="140" width="230" height="118" rx="9"/>
+  <text class="name" x="694" y="164">内容域</text>
+  <text class="cell-muted" x="694" y="192">商品</text>
+  <text class="cell-muted" x="790" y="192">搜索</text>
+  <text class="cell-muted" x="694" y="218">推荐</text>
+  <text class="cell-muted" x="790" y="218">评价</text>
+  <rect class="node" x="190" y="306" width="166" height="58" rx="10"/>
+  <text class="name" x="273" y="331" text-anchor="middle">消息队列</text>
+  <text class="role" x="273" y="349" text-anchor="middle">异步解耦</text>
+  <rect class="node" x="370" y="306" width="166" height="58" rx="10"/>
+  <text class="name" x="453" y="331" text-anchor="middle">缓存</text>
+  <text class="role" x="453" y="349" text-anchor="middle">热点数据</text>
+  <rect class="node" x="550" y="306" width="166" height="58" rx="10"/>
+  <text class="name" x="633" y="331" text-anchor="middle">配置中心</text>
+  <text class="role" x="633" y="349" text-anchor="middle">动态开关</text>
+  <rect class="node" x="730" y="306" width="166" height="58" rx="10"/>
+  <text class="name" x="813" y="331" text-anchor="middle">任务调度</text>
+  <text class="role" x="813" y="349" text-anchor="middle">定时 · 重试</text>
+  <rect class="row" x="190" y="406" width="166" height="56" rx="7"/>
+  <text class="name" x="273" y="429" text-anchor="middle">MySQL</text>
+  <text class="role" x="273" y="447" text-anchor="middle">交易与用户</text>
+  <rect class="row" x="370" y="406" width="166" height="56" rx="7"/>
+  <text class="name" x="453" y="429" text-anchor="middle">Redis</text>
+  <text class="role" x="453" y="447" text-anchor="middle">会话 · 计数</text>
+  <rect class="row" x="550" y="406" width="166" height="56" rx="7"/>
+  <text class="name" x="633" y="429" text-anchor="middle">Elasticsearch</text>
+  <text class="role" x="633" y="447" text-anchor="middle">商品检索</text>
+  <rect class="row" x="730" y="406" width="166" height="56" rx="7"/>
+  <text class="name" x="813" y="429" text-anchor="middle">对象存储</text>
+  <text class="role" x="813" y="447" text-anchor="middle">图片 · 附件</text>
+  <rect class="panel" x="938" y="24" width="138" height="452" rx="10"/>
+  <text class="lane-head head-accent" x="1007" y="52" text-anchor="middle">横切能力</text>
+  <rect class="node" x="952" y="70" width="110" height="58" rx="10"/>
+  <text class="name" x="1007" y="95" text-anchor="middle">监控告警</text>
+  <text class="role" x="1007" y="113" text-anchor="middle">指标 · 大盘</text>
+  <rect class="node" x="952" y="153" width="110" height="58" rx="10"/>
+  <text class="name" x="1007" y="178" text-anchor="middle">日志</text>
+  <text class="role" x="1007" y="196" text-anchor="middle">集中检索</text>
+  <rect class="node" x="952" y="236" width="110" height="58" rx="10"/>
+  <text class="name" x="1007" y="261" text-anchor="middle">链路追踪</text>
+  <text class="role" x="1007" y="279" text-anchor="middle">调用耗时</text>
+  <rect class="node" x="952" y="319" width="110" height="58" rx="10"/>
+  <text class="name" x="1007" y="344" text-anchor="middle">权限</text>
+  <text class="role" x="1007" y="362" text-anchor="middle">统一鉴权</text>
+</svg>
