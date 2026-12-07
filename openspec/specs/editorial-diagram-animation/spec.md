@@ -112,11 +112,15 @@ While a packet overlaps a step label, that label SHALL be faded so the packet st
 - **THEN** the check SHALL warn about that connector and suggest a dot instead
 
 ### Requirement: Animation adds no colours
-Every frame SHALL be coloured only through the stylesheet classes of the figure. When the figure's stylesheet lacks a class that animation needs, the class SHALL be supplied with the values from the skill's own template, so figures drawn from an older template still animate.
+Every frame SHALL be coloured only through the stylesheet classes of the figure. When the figure's stylesheet lacks a class that animation needs, the class SHALL be supplied with the values from the skill's own template, translated to the figure's own accent, so figures drawn from an older template or with a switched accent still animate without bringing in another accent.
 
 #### Scenario: Figure drawn before the dot class existed
 - **WHEN** a figure whose stylesheet has no `.dot` class is animated with dot packets
 - **THEN** the dots SHALL render in the template's accent colour and no colour SHALL be written on elements
+
+#### Scenario: Slate-blue figure without the dot class
+- **WHEN** a figure whose accent was switched to slate blue and whose stylesheet has no `.dot` class is animated with dot packets
+- **THEN** the dots SHALL render in slate blue and no frame SHALL contain an orange-family value
 
 ### Requirement: Keyframes can be inspected before encoding
 The tool SHALL produce a keyframe sheet with one frame per beat, each captioned with its beat number, time and note, and SHALL render single frames at requested times. The agent SHALL open the sheet before delivering an animation and fix overlaps, text overflowing boxes, or motion that contradicts the figure.

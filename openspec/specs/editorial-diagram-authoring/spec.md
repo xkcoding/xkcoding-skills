@@ -7,7 +7,7 @@ Covers how an editorial-diagram figure is put together beyond its palette: which
 ## Requirements
 
 ### Requirement: The accent marks what the figure is about
-The orange accent SHALL be placed on what the figure is about, decided from the context of the request, on the flow being described, or on a state that needs attention. When a figure has no single subject, such as a neutral overview, it SHALL be allowed to have no orange node, with orange kept for the main flow or left out.
+The accent (orange unless the set of figures has switched hue) SHALL be placed on what the figure is about, decided from the context of the request, on the flow being described, or on a state that needs attention. When a figure has no single subject, such as a neutral overview, no node SHALL be in the accent colour; the accent SHALL instead go to the headings of its groups or layers, and the figure SHALL NOT be left without colour.
 
 #### Scenario: Figure about one component
 - **WHEN** a figure explains how the scheduler works
@@ -15,7 +15,7 @@ The orange accent SHALL be placed on what the figure is about, decided from the 
 
 #### Scenario: Neutral overview
 - **WHEN** a figure lays out the layers of a system without singling one out
-- **THEN** it SHALL be acceptable for no node to be orange
+- **THEN** no node SHALL be orange and the layer headings SHALL be orange
 
 ### Requirement: A figure that will be animated chooses its static focus for the whole figure
 When a figure will also be animated, its static version SHALL put the accent on the element that best represents the whole figure, and the animation SHALL be allowed to lift that accent at its start so that its own moving focus is the only highlight.
