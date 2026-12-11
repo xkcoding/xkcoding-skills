@@ -105,6 +105,7 @@
 - **不 deny 主 checkout 整体**（C6 会让 commit 失败）。主 checkout 对 Bash 靠沙箱（不在 allowWrite 里就写不了，C7），对文件工具靠 fence（D2'）。
 - herdr hook 的路径取自 `herdr integration status` 报的 claude 集成文件；集成未装则 doctor 已拦下。
 - `Read(...)` deny 让文件读取工具也读不到凭据目录（C8 只覆盖了沙箱里的 Bash）。
+- Claude Code 的沙箱总是放行临时目录：主 checkout 或 `.git` 在 `$TMPDIR` 或 `/tmp` 下时拒绝启动；包管理器缓存里包含仓库的那一项（如仓库在 `~/.cache` 下）不放进 allowWrite，否则整个主 checkout 都可写（实现时发现）。
 - 启动参数：`--setting-sources project,local --permission-mode <auto|acceptEdits> --settings <file>`。不加 `--add-dir`：它会让文件工具也能写主仓库 `.git`。
 
 **D2'：fence hook（`dispatch/claude/scripts/lane-fence.py`）**。纯标准库，参数是 worktree 与姿态。读 stdin 的 hook JSON，取 `tool_input.file_path` 或 `notebook_path`，相对路径按 hook 的 `cwd` 拼接，`realpath` 后不在 worktree 内就输出 `permissionDecision: "deny"`（`block`）或 `"ask"`（`--strict`），附原因；解析失败时拒绝（fail closed）。只放在 claude 的 skill 目录（与 omp 的 `lane-guard/` 同理），`lane.py` 按自己所在目录找它；从别的入口启动 claude lane 不会发生（launch 总由同名入口执行），找不到就拒绝启动。

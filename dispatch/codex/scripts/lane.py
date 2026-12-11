@@ -38,6 +38,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -755,6 +756,101 @@ def agy_readback(command, cwd, settings_file):
     if data.get("status") != "SUCCESS":
         return None, json.dumps(data, ensure_ascii=False)[-600:]
     return (data.get("command") or {}).get("data") or {}, None
+
+
+# ---------- claude (Claude Code) ----------
+
+FENCE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "lane-fence.py")
+# What a SessionStart hook reports to herdr; the lane loads no user settings, so its policy carries the hook.
+CLAUDE_SESSION_MATCHER = "^(startup|resume|clear|compact|fork)$"
+
+
+def claude_settings_path(root, change):
+    return os.path.join(os.path.dirname(bookkeeping_path(root)), change + "-claude-settings.json")
+
+
+def herdr_integration_file(name):
+    """The file herdr installed for one of its integrations, from `herdr integration status`, or None."""
+    rc, out, _ = run(["herdr", "integration", "status"], timeout=30)
+    for line in out.splitlines() if rc == 0 else ():
+        m = re.match(r"^\s*{}:\s*(current|outdated)\b.*\((/[^()]+)\)\s*$".format(re.escape(name)), line)
+        if m:
+            return m.group(2)
+    return None
+
+
+def claude_policy(root, change, worktree, common_git_dir, strict):
+    """Session-only settings for a claude lane, loaded with --settings while the user's own settings source is left
+    out (design D2). Claude Code's sandbox covers the shell only: the file tools are confined by the fence hook. The
+    main checkout itself is never named in a deny rule, because an Edit deny also becomes a sandbox write deny that
+    overrides allowWrite, and a deny over the whole checkout would cover .git and make every commit fail."""
+    if not os.path.isfile(FENCE):
+        fail("lane-fence.py is not next to this script; a claude lane is launched with /dispatch:claude",
+             fence=FENCE)
+    hook = herdr_integration_file("claude")
+    if not hook or not os.path.isfile(hook):
+        fail("herdr's claude integration is not installed; run `herdr integration install claude` yourself, "
+             "then launch again", change=change)
+    admin = real(git_out(["rev-parse", "--path-format=absolute", "--git-dir"], worktree))
+    if not admin or real(admin) == real(common_git_dir):
+        fail("cannot find this lane's worktree admin directory", worktree=worktree)
+    home = os.path.expanduser("~")
+    domains = []
+    for d in PUBLIC_REGISTRIES + registry_hosts(worktree):
+        if d not in domains:
+            domains.append(d)
+    store = pnpm_store(worktree)
+    # Claude Code's sandbox lets the shell write the temp directory; a repository under it would be writable whole.
+    for tmp in {real(os.environ.get("TMPDIR") or tempfile.gettempdir()), real("/tmp")}:
+        for label, path in (("main checkout", root), ("common git directory", common_git_dir)):
+            if path_overlaps(real(path), tmp):
+                fail("the {} {} is under {}, which Claude Code's sandbox may leave writable; move the repository "
+                     "elsewhere to dispatch it to Claude Code".format(label, real(path), tmp), change=change)
+    # A cache directory that holds the repository (a checkout under ~/.cache, say) would open it all to the shell.
+    caches = [d for d in guard_cache_dirs(worktree, store)
+              if not any(path_overlaps(real(d), real(p)) for p in (root, common_git_dir))]
+
+    def edit(path):  # "//" anchors a permission rule at the filesystem root
+        return "Edit(/{})".format(path)
+
+    deny = [edit(os.path.join(common_git_dir, d, "**")) for d in ("hooks", "info")]
+    deny += [edit(os.path.join(common_git_dir, f)) for f in ("config", "HEAD", "index")]
+    deny += [edit(os.path.join(admin, f)) for f in ("commondir", "gitdir", "config.worktree")]
+    secrets = [os.path.join(home, d) for d in GUARD_DENY_READ]
+    for path in secrets:
+        deny += ["Read(/{})".format(path), "Read(/{}/**)".format(path)]
+    fence = "python3 {} {} {}".format(shlex.quote(FENCE), shlex.quote(real(worktree)), "ask" if strict else "block")
+    settings = {
+        "env": {LANE_MARK: change, "pnpm_config_store_dir": store, "npm_config_store_dir": store},
+        "hooks": {
+            "SessionStart": [{"matcher": CLAUDE_SESSION_MATCHER,
+                              "hooks": [{"type": "command", "command": "bash {} session".format(shlex.quote(hook)),
+                                         "timeout": 10}]}],
+            "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                            "hooks": [{"type": "command", "command": fence, "timeout": 10}]}],
+        },
+        "permissions": {"deny": deny},
+        "sandbox": {
+            "enabled": True,
+            "failIfUnavailable": True,
+            "allowUnsandboxedCommands": False,
+            "autoAllowBashIfSandboxed": True,
+            "network": {"allowedDomains": domains, "allowLocalBinding": True},
+            # Of the shared git directory only what a commit writes, plus this lane's admin directory; the files
+            # in it that point git elsewhere are denied above (same reasoning as the omp policy).
+            "filesystem": {
+                "allowWrite": [os.path.join(common_git_dir, d) for d in
+                               ("objects", "refs", "logs", "lfs", "reftable", "packed-refs", "packed-refs.lock")]
+                              + [admin] + [d for i, d in enumerate(caches) if d not in caches[:i]],
+                "denyRead": secrets,
+            },
+        },
+    }
+    path = claude_settings_path(root, change)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump(settings, fh, indent=2)
+    return path
 
 
 def path_overlaps(a, b):
