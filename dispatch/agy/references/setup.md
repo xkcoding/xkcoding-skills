@@ -62,7 +62,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" forge --set glab                  
 python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" forge --forget
 ```
 
-选择按 host 存在 `~/.claude/dispatch/forges.json`，同一个 host 的所有仓库共用（codex、omp、agy 三个入口也共用），以后不再问。
+选择按 host 存在 `~/.claude/dispatch/forges.json`，同一个 host 的所有仓库共用（四个 dispatch 入口也共用），以后不再问。
 
 ## 版本差异
 
@@ -85,7 +85,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" forge --forget
 你 review → 你 merge → 你 /openspec-archive-change
 ```
 
-**这个执行者的取舍，说一次**：agy lane 只有 Auto 模式。lane 里的 git 命令都在 agy 的沙箱之外执行，每条由 agy 的审查 agent 放行；它放行过 lane push 自己的分支，所以发布前会检查。需要每一步都由人批准的 change，用 `/dispatch:codex --strict` 或 `/dispatch:omp --strict`。
+**这个执行者的取舍，说一次**：agy lane 只有 Auto 模式。lane 里的 git 命令都在 agy 的沙箱之外执行，每条由 agy 的审查 agent 放行；它放行过 lane push 自己的分支，所以发布前会检查。需要每一步都由人批准的 change，用 `/dispatch:codex --strict`、`/dispatch:omp --strict` 或 `/dispatch:claude --strict`。
 
 **会话结束之后**：定时巡检活在当前会话里，会话结束它就没了；lane 里的 agy 会继续干活，只是没人盯。回来后在同一个仓库、herdr pane 内执行 `/dispatch:agy status`，监督即恢复——状态全部现查，不依赖上一个会话。
 
