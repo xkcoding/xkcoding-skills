@@ -159,7 +159,11 @@ Claude Code 在自己的进程里（沙箱外）从项目加载 `.claude/setting
 - 两条 `───` 之间的 `❯` 行后面有字 → `typed`；为空或只有灰色提示（`Try "…"`）→ `ready`；
 - 其余 → `unknown`。
 
-灰色提示与真实输入在纯文本里不可分：`Try "` 开头的整行视为提示。
+实现与端到端时改为：带 `--ansi` 读 claude lane 的屏幕（新字段 `pane_ansi`），输入框里只有暗色或灰色片段时算 `ready`——`Try "…"` 提示与一轮结束后的建议文字在纯文本里与键入的文字分不开。
+
+### D13：斜杠命令的发送（实现时发现）
+
+一次到达的长文本会被 Claude Code 当成粘贴，粘贴里的 `/goal` 不执行（只当普通 prompt）。新字段 `send`：claude lane 的斜杠命令先 `herdr pane send-text` 命令名加空格，再 `send-text` 正文，再 `send-keys enter`；其余 prompt 仍走 `herdr agent prompt`。
 
 ### D11：doctor 与 setup
 

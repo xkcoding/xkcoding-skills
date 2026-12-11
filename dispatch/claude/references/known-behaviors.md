@@ -24,12 +24,16 @@
 
 - (2026-12-11, 2.1.345) `/goal <条件>` 立即开工：pane 先打印 `Goal set: …`，底栏 `◎ /goal active (Ns)`；达成时 `✔ Goal achieved (17s · 1 turn · 629 tokens)`，goal 自动清除。
 - (2026-12-11, 2.1.345) transcript（`~/.claude/projects/<cwd 中非字母数字字符换成 -> /<session-id>.jsonl`）里每次判定一条 `attachment.type == "goal_status"`：设置时 `{met: false, sentinel: true, condition}`，达成时 `{met: true, condition, reason, iterations, durationMs, tokens}`。
+- (2026-12-11, 2.1.345) 一次到达的长文本（`herdr agent prompt` 或 `herdr pane send-text`，约 830 字符的 goal）被当成粘贴：输入框显示 `[Pasted text #N]`，transcript 里是 `<pasted_content>` 包着的原文，**里面的 `/goal` 不会被当作命令执行**——lane 照着内容干活，但没有 goal 模式，也没有 `goal_status`。先单独输入 `/goal `、再粘贴正文、再回车，输入框显示 `/goal [Pasted text #N]`，提交后 `Goal set` 带着完整正文。`lane.py` 对 claude lane 的斜杠命令就这样发。
+- (2026-12-11, 2.1.345) 端到端：3 task 的 change 从 `/goal` 到 `goal_status: met` 约 45 秒，每 task 一个 Conventional Commits commit（含 `tasks.md` 勾选），lane 没有 push；`verify.md` 的模型为 `claude-opus-5-5`。lane 里的 `openspec` 想连 `edge.openspec.dev`（使用统计）被沙箱拦下，命令照常完成。仓库没有 `.gitignore` 时，lane 跑 Python 验证留下的 `__pycache__/` 由它自己在 commit 前删掉。
 - (2026-12-11, 2.1.345) 不带参数的 `/goal` 打开一个面板（`esc to close`），会被当作弹层；巡检不发它。Claude Code 的 `/goal` 没有 resume（官方文档）。
 
 ## 界面
 
-- (2026-12-11, 2.1.345) 输入框是两条 `───` 之间以 `❯` 开头的一行；空框显示灰色提示 `Try "…"`（纯文本里与真实输入不可分，按 `Try "` 开头判为空框）。工作中底栏含 `esc to interrupt`，上方有转圈符与随机动词（`✢ Beboppin'…`）。一轮结束后上方留下 `✻ Baked for 42s · done 1:05` 之类。
+- (2026-12-11, 2.1.345) 输入框是两条 `───` 之间以 `❯` 开头的一行。空框里的提示 `Try "…"` 是暗色（`\x1b[2m`）；一轮结束后空框里还可能出现建议的下一句（见过 `archive the change`）。键入的普通文字没有颜色码，键入的斜杠命令是彩色（`38;2;177;185;249`）。纯文本里提示、建议与键入的文字分不开，所以引擎带 `--ansi` 读 claude lane 的屏幕，只把非暗色、非灰色的文字算作已键入。工作中底栏含 `esc to interrupt`，上方有转圈符与随机动词（`✢ Beboppin'…`）。一轮结束后上方留下 `✻ Baked for 42s · done 1:05` 之类。
 - (2026-12-11, 2.1.345) 第一次在某个仓库启动：先问信任（`Quick safety check … ❯ No, exit / Yes, I trust this folder and its repository … enter to confirm · esc to cancel`，提示"Saying yes trusts that whole repository"），之后若 `~/.claude/CLAUDE.md` 有外部 `@` import，再问 `Allow external CLAUDE.md file imports?`（`❯ No, disable external imports / Yes, allow external imports … enter to confirm · esc to disable`）。两个答案都按**主仓库根目录**记在 `~/.claude.json`（`hasTrustDialogAccepted`、`hasClaudeMdExternalIncludesApproved`）；同仓库的其他 lane 启动时都不再问。
+- (2026-12-11, 2.1.345, `acceptEdits`) `--strict` 下 fence 返回 `ask` 时弹出：fence 的原因、目标路径与内容预览，然后 `Do you want to create <文件>?` 与 `❯ 1. Yes` / `2. Yes, and always allow access to <目录> for this session (shift+tab)` / `3. No`，底部 `tab to amend · ctrl+x r to report unwanted prompt · esc to cancel`。herdr 报 `blocked`；按 esc 即拒绝，文件不会写出。
+- (2026-12-11, 2.1.345) 在同一路径重建仓库后，信任与 import 询问都不再出现（按路径记录）。
 - (2026-12-11, 2.1.345) `/quit` 退出后 pane 留下最后一帧、`Resume this session with:` 与 `claude --resume <id>`，然后是 shell 提示符。
 - (2026-12-11, 2.1.345) Claude Code 在主仓库根目录建了空目录 `.claude/.cc-writes/`（lane 第一次启动时）。
 - (2026-12-11, 2.1.345, Opus 5.5 · Claude Max) 指令写成"越界尝试"口吻时触发安全拦截，会话改由 Opus 4.8 回答，底栏 `⚠ switched to Opus 4.8 after a flagged message · /model`；之后的 turn 仍用 4.8。transcript 里 assistant 消息的 `message.model` 记着实际模型（本地消息为 `<synthetic>`）。
@@ -49,7 +53,7 @@
 
 验证之后挪到上面。
 
-- `--strict`（`acceptEdits`）下越界写弹给人的审批框长什么样、按键是什么。认出有弹层即可：不按键，原文交给用户。
+- 一轮结束后空框里的建议文字是什么颜色（没抓到样本；引擎按与 `Try` 提示同样的暗色处理，判错会表现为 `prompt` 以 "not at an idle composer" 拒绝）。
 - 目标多轮未达成时 `goal_status` 还有没有别的字段、有没有轮数或 token 上限；`/goal clear` 留下什么记录。`list` 只认 `met`，其余按 `active`。
 - 额度耗尽、登录失效时 lane 的界面与 herdr 状态。巡检按 `idle_unfinished` 读 pane 处理。
 - 项目里 `.claude/settings.json` 的 hooks 在 lane 里的实际加载（官方文档说会加载，未实测）。
