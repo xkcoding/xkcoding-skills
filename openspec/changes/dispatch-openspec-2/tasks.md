@@ -1,8 +1,8 @@
 ## 1. 引擎（只改 `dispatch/codex/scripts/`）
 
-- [ ] 1.1 `doctor.sh`：按执行者报 `repo.apply_skill`（`source` 为 `repo` / `user` / null，附 `path`），旧的 `*_apply_skill_tracked` 保持原义（design D1、D2）（验证：临时仓库三种状态——提交了 `.agents/skills`、只有用户级、都没有——分别对三个执行者跑，字段符合预期；用临时 HOME 让用户级缺席；omp 的用户级若解析到禁读目录则不算；输出是合法 JSON）
-- [ ] 1.2 `lane.py` 的 `apply_skill_md`：仓库里没有时返回用户级副本解析后的绝对路径，都没有时 `launch` / `prompt` 以原因拒绝（design D3）（验证：临时 HOME + 临时 worktree 下三种状态的返回值；都没有时 `launch` 返回 `ok: false` 且未启动 agent）
-- [ ] 1.3 运行 `dispatch/sync-engine.sh`（验证：`--check` 退出码 0）
+- [x] 1.1 `doctor.sh`：按执行者报 `repo.apply_skill`（`source` 为 `repo` / `user` / null，附 `path`），旧的 `*_apply_skill_tracked` 保持原义（design D1、D2）（验证：临时仓库三种状态——提交了 `.agents/skills`、只有用户级、都没有——分别对三个执行者跑，字段符合预期；用临时 HOME 让用户级缺席；omp 的用户级若解析到禁读目录则不算；输出是合法 JSON）
+- [x] 1.2 `lane.py` 的 `apply_skill_md`：仓库里没有时返回用户级副本解析后的绝对路径，都没有时 `launch` / `prompt` 以原因拒绝（design D3）（验证：临时 HOME + 临时 worktree 下三种状态的返回值；都没有时 `launch` 返回 `ok: false` 且未启动 agent）
+- [x] 1.3 运行 `dispatch/sync-engine.sh`（验证：`--check` 退出码 0）
 
 ## 2. 文档
 

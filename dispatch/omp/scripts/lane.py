@@ -639,12 +639,33 @@ def omp_default_model():
 
 
 def apply_skill_md(worktree):
-    """The tracked SKILL.md of the OpenSpec apply skill in a lane, relative to it (omp reads all three places)."""
+    """The OpenSpec apply skill's SKILL.md for an omp lane, or None: the lane's own copy relative to it (omp reads
+    all three places), else the user-level copy that `openspec init --scope global` installs (openspec 2.x),
+    resolved, because the lane-guard judges reads by their resolved path and refuses its unreadable directories."""
     for d in (".omp", ".agents", ".claude"):
         rel = os.path.join(d, "skills", "openspec-apply-change", "SKILL.md")
         if os.path.isfile(os.path.join(worktree, rel)):
             return rel
-    return os.path.join(".omp", "skills", "openspec-apply-change", "SKILL.md")
+    home = os.path.expanduser("~")
+    homes = {home, real(home)}
+    unreadable = [os.path.join(h, d) for h in homes for d in GUARD_DENY_READ]
+    for d in (".agents", ".claude"):
+        path = real(os.path.join(home, d, "skills", "openspec-apply-change", "SKILL.md"))
+        if os.path.isfile(path) and not any(path == u or path.startswith(u + os.sep) for u in unreadable):
+            return path
+    return None
+
+
+def skill_phrase(ex, change, worktree):
+    """How the goal names the apply skill; refuses an omp lane whose skill cannot be read anywhere."""
+    if "{skill_md}" not in ex["skill"]:
+        return ex["skill"].format(c=change)
+    skill_md = apply_skill_md(worktree)
+    if not skill_md:
+        fail("no OpenSpec apply skill this lane can read: none committed under .omp/skills, .agents/skills or "
+             ".claude/skills, and no ~/.agents/skills or ~/.claude/skills copy outside the lane's unreadable "
+             "directories; nothing was started or sent (see the setup sub-command)", change=change)
+    return ex["skill"].format(c=change, skill_md=skill_md)
 
 
 def omp_launch_flags(strict, common_git_dir, policy_file, goal_text):
@@ -1307,8 +1328,7 @@ def cmd_launch(args):
         fail(refusal.pop("error"), change=args.change, policy_file=policy_file, **refusal)
     goal_text = None
     if ex["goal_at_launch"] and not already_primed(root, args.change, lane["worktree"], ex, None):
-        goal_text = GOAL_TEXT.format(c=args.change, skill=ex["skill"].format(
-            c=args.change, skill_md=apply_skill_md(lane["worktree"])))
+        goal_text = GOAL_TEXT.format(c=args.change, skill=skill_phrase(ex, args.change, lane["worktree"]))
     flags = ex["launch_flags"](args.strict, common, policy_file, goal_text)
     model = ex["model"]() if ex["model"] else None
     waited = wait_gap(root, args.executor, "ready_epoch")
@@ -1440,7 +1460,7 @@ def cmd_prompt(args):
         fail("the pane is not at an idle composer (state: {}); nothing was sent".format(state),
              change=c, pane_tail=pane_tail(text))
 
-    skill = ex["skill"].format(c=c, skill_md=apply_skill_md(lane["worktree"]))
+    skill = skill_phrase(ex, c, lane["worktree"])
     waited = 0
     if args.goal or args.plain:
         primed = book_load(root).get("lanes", {}).get(c, {}).get("goal_sent_at")
