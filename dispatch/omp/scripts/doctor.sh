@@ -17,7 +17,7 @@ VERIFIED_OPENSPEC="2.3.0"
 VERIFIED_HERDR="0.9.5"
 VERIFIED_CODEX="0.173.0"
 VERIFIED_OMP="19.4.11"
-VERIFIED_AGY="1.5.20"
+VERIFIED_AGY="1.5.28"
 SANDBOX_RUNTIME="0.0.26"   # pinned in lane-guard/package.json
 
 executor="codex"
