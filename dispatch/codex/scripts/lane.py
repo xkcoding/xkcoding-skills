@@ -941,6 +941,42 @@ def claude_goal_probe(session):
             "tokens_used": last.get("tokens"), "iterations": last.get("iterations")}
 
 
+def claude_models_used(worktree):
+    """Every model that answered in the lane, in order of first use, from the transcripts Claude Code keeps per
+    working directory (~/.claude/projects/<cwd with every other character as "-">/*.jsonl). A lane's worktree is
+    its own, so every session there belongs to the lane, relaunches included (design D7)."""
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    target = real(worktree)
+    folder = os.path.join(base, "projects", re.sub(r"[^A-Za-z0-9]", "-", target))
+    try:
+        files = sorted((os.path.join(folder, f) for f in os.listdir(folder) if f.endswith(".jsonl")),
+                       key=os.path.getmtime)
+    except OSError:
+        return []
+    models = []
+    for path in files:
+        try:
+            with open(path, errors="replace") as fh:
+                for line in fh:
+                    if '"assistant"' not in line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(entry, dict) or entry.get("type") != "assistant":
+                        continue
+                    if entry.get("cwd") and real(entry["cwd"]) != target:
+                        continue
+                    model = (entry.get("message") or {}).get("model")
+                    # Local messages carry "<synthetic>"; only real model ids count.
+                    if isinstance(model, str) and model.startswith("claude-") and model not in models:
+                        models.append(model)
+        except OSError:
+            continue
+    return models
+
+
 # Start-up notices that mean part of the lane's settings was not taken up (known-behaviors).
 CLAUDE_SETTINGS_WARNING = re.compile(
     r"never matches|settings? (?:error|invalid)|invalid settings|(?:failed|unable) to (?:load|parse|read) settings"
@@ -1066,6 +1102,8 @@ EXECUTORS = {
         "startup_check": None,
         # The command that resumes a parked goal, or None when the executor has none.
         "resume": "/goal resume",
+        # None, or what lists every model that answered in a lane (worktree -> [model]), read at verification.
+        "models_used": None,
     },
     "omp": {
         # A plain path: the lane-guard blocks skill:// (omp resolves it outside the sandbox, through symlinks).
@@ -1097,6 +1135,7 @@ EXECUTORS = {
         "goal_state": True,
         "startup_check": None,
         "resume": "/goal resume",
+        "models_used": None,
     },
     "agy": {
         # agy finds .agents/skills/ and loads a skill named in plain words (known-behaviors).
@@ -1130,6 +1169,7 @@ EXECUTORS = {
         "goal_state": False,
         "startup_check": None,
         "resume": None,
+        "models_used": None,
     },
     "claude": {
         # The user's skills are not loaded in a claude lane (its user settings source is left out): a plain path.
@@ -1162,6 +1202,7 @@ EXECUTORS = {
         "startup_check": claude_startup_check,
         # Claude Code's /goal has no resume.
         "resume": None,
+        "models_used": claude_models_used,
     },
 }
 
@@ -1963,7 +2004,10 @@ def cmd_record_verify(args):
              "verified_at: " + now(),
              "executor: " + (EXECUTORS[executor]["label"]() if executor else "unknown (no agent and no record)"),
              "approval_posture: " + book.get("posture", "unknown")]
-    if book.get("model"):
+    used = EXECUTORS[executor]["models_used"](wt) if executor and EXECUTORS[executor]["models_used"] else None
+    if used:
+        lines.append("model: " + ", ".join(used))
+    elif book.get("model"):
         lines.append("model: " + book["model"])
     lines += ["verified_by: orchestrator (re-ran every check below inside the lane worktree)", "",
              "## Checks", "", "| Task | Check | Result | Evidence |", "|---|---|---|---|"]
