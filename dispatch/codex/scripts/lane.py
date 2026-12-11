@@ -853,6 +853,125 @@ def claude_policy(root, change, worktree, common_git_dir, strict):
     return path
 
 
+CLAUDE_RULE = re.compile(r"^\s*─{3,}")
+CLAUDE_RESUME = re.compile(r"Resume this session with|claude --resume")
+# Trust and import questions, permission requests and the /goal panel (known-behaviors).
+CLAUDE_DIALOG = re.compile(r"enter to confirm|esc to (?:cancel|close|disable)|Do you want to|^\s*❯\s*\d+\.")
+CLAUDE_HINT = re.compile(r'^Try "')  # the grey suggestion in an empty input box
+
+
+def claude_label():
+    version = first_line(["claude", "--version"])
+    m = re.match(r"^\s*([0-9][0-9A-Za-z.+-]*)", version or "")
+    return "Claude Code " + m.group(1) if m else "Claude Code (version unknown)"
+
+
+def claude_launch_flags(strict, common_git_dir, policy_file, goal_text):
+    # The user's settings source is left out (plugins, user skills, MCP servers and hooks); the policy brings back
+    # herdr's session hook. auto is ignored in project settings, so the mode is a flag (design D2, D3).
+    return ["--setting-sources", "project,local", "--permission-mode", "acceptEdits" if strict else "auto",
+            "--settings", policy_file]
+
+
+def claude_pane_state(text):
+    """ready = an empty input box (or its grey hint) between two rules; typed = text in it; working = the
+    interrupt hint below it; dialog = a question to answer. Conservative: when unsure, not ready."""
+    lines = [ln for ln in (text or "").splitlines() if ln.strip()]
+    rules = [i for i, ln in enumerate(lines) if CLAUDE_RULE.match(ln)]
+    resume_at = max([i for i, ln in enumerate(lines) if CLAUDE_RESUME.search(ln)] or [-1])
+    # Claude Code leaves its last frame above the resume hint when it exits.
+    if resume_at >= 0 and resume_at > (rules[-1] if rules else -1):
+        return "exited"
+    if any(CLAUDE_DIALOG.search(ln) for ln in lines[-25:]):
+        return "dialog"
+    if len(rules) < 2:
+        return "unknown"
+    box = lines[rules[-2] + 1:rules[-1]]
+    below = lines[rules[-1] + 1:]
+    if any("esc to interrupt" in ln for ln in below):
+        return "working"
+    if not box or not box[0].lstrip().startswith("❯"):
+        return "unknown"
+    content = box[0].lstrip()[1:].strip()
+    if len(box) == 1 and (not content or CLAUDE_HINT.match(content)):
+        return "ready"
+    return "typed"
+
+
+def claude_transcript(session):
+    """The transcript file of a Claude Code session id (herdr reports the id, not the path), or None."""
+    if not session:
+        return None
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    found = []
+    try:
+        for d in os.listdir(os.path.join(base, "projects")):
+            path = os.path.join(base, "projects", d, session + ".jsonl")
+            if os.path.isfile(path):
+                found.append(path)
+    except OSError:
+        return None
+    return max(found, key=os.path.getmtime) if found else None
+
+
+def claude_goal_probe(session):
+    """Claude Code records each /goal evaluation in the session transcript as a goal_status attachment: met false
+    while the goal runs (the first one marked sentinel), met true once the evaluator judged it met (design D5)."""
+    path = claude_transcript(session)
+    if not path:
+        return {"probe": "unavailable", "reason": "no transcript for this session yet"}
+    last = None
+    try:
+        with open(path, errors="replace") as fh:
+            for line in fh:
+                if '"goal_status"' not in line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                att = entry.get("attachment") if isinstance(entry, dict) else None
+                if isinstance(att, dict) and att.get("type") == "goal_status":
+                    last = att
+    except OSError as exc:
+        return {"probe": "unavailable", "reason": str(exc)}
+    if not last:
+        return {"probe": "unavailable", "reason": "no goal recorded in this session"}
+    return {"probe": "ok", "goal_status": "complete" if last.get("met") is True else "active",
+            "tokens_used": last.get("tokens"), "iterations": last.get("iterations")}
+
+
+# Start-up notices that mean part of the lane's settings was not taken up (known-behaviors).
+CLAUDE_SETTINGS_WARNING = re.compile(
+    r"never matches|settings? (?:error|invalid)|invalid settings|(?:failed|unable) to (?:load|parse|read) settings"
+    r"|sandbox[^\n]{0,40}(?:unavailable|not available|failed)", re.I)
+
+
+def claude_settings_warning(text):
+    """The first line of the pane that warns about ignored settings, or None."""
+    for line in (text or "").splitlines():
+        if CLAUDE_SETTINGS_WARNING.search(line):
+            return line.strip()
+    return None
+
+
+def claude_startup_check(name, text):
+    """None when the session took up its policy, else why not (design D4). Only the policy's own SessionStart hook
+    reports a session to herdr (the user's settings are not loaded), so a session id proves the file was read."""
+    warning = claude_settings_warning(text) or claude_settings_warning(read_pane(name))
+    if warning:
+        return "Claude Code warned about the lane's settings: " + warning
+    deadline = time.time() + START_TIMEOUT_MS / 1000.0
+    while True:
+        agent = next((a for a in (herdr_agents() or []) if a.get("name") == name), None)
+        if agent and (agent.get("agent_session") or {}).get("value"):
+            return None
+        if time.time() > deadline:
+            return ("herdr reports no Claude Code session for the lane, so its settings file was not read "
+                    "(the session hook lives only there)")
+        time.sleep(2)
+
+
 def path_overlaps(a, b):
     return a == b or a.startswith(b.rstrip(os.sep) + os.sep) or b.startswith(a.rstrip(os.sep) + os.sep)
 
@@ -1010,6 +1129,38 @@ EXECUTORS = {
                   "lane for a human at every commit",
         "goal_state": False,
         "startup_check": None,
+        "resume": None,
+    },
+    "claude": {
+        # The user's skills are not loaded in a claude lane (its user settings source is left out): a plain path.
+        "skill": "the openspec-apply-change skill: read {skill_md} first and follow it",
+        "goal_probe": claude_goal_probe,
+        "pane_state": claude_pane_state,
+        "launch_flags": claude_launch_flags,
+        "label": claude_label,
+        "default_posture": "auto",
+        "goal_at_launch": False,
+        # The policy's SessionStart hook reports the session before any turn, so a session proves nothing.
+        "session_proves_primed": False,
+        "confirm_submit": False,
+        # herdr reports idle while the external-imports question is open (known-behaviors).
+        "status_hides_dialogs": True,
+        "input_box": None,
+        "exit_trace": r"claude --resume|Resume this session with",
+        # Loaded by Claude Code itself, outside its sandbox: settings with hooks and permissions, skills and
+        # subagents whose frontmatter may carry hooks, MCP servers. .cc-writes is its own bookkeeping.
+        "project_config": (".claude", ".mcp.json"),
+        "project_config_exempt": (".claude/.cc-writes",),
+        "launch_gap": 0,
+        "startup_problem": None,
+        "policy": claude_policy,
+        "preflight": None,
+        # Read from the transcript when the lane is verified: a session can switch models midway (design D7).
+        "model": None,
+        "strict": True,
+        "goal_state": True,
+        "startup_check": claude_startup_check,
+        # Claude Code's /goal has no resume.
         "resume": None,
     },
 }
@@ -1492,6 +1643,11 @@ def cmd_launch(args):
     # An executor given its goal at start-up may already be working (herdr can even wait for that turn to end
     # before it reports the agent ready, known-behaviors O14).
     up = (state in ("ready", "dialog") or (ex["goal_at_launch"] and state == "working")) and not problem
+    # A start-up dialog is answered first (by the user); the check then runs again before the goal is sent.
+    refused = ex["startup_check"](name, text) if up and state == "ready" and ex["startup_check"] else None
+    if refused:
+        stopped = stop_agent(name, pane)
+        up, problem = False, refused + ("" if stopped else "; the agent did not stop, quit it by hand")
     book_update(root, args.change, executor=args.executor, posture=posture, agent_name=name,
                 ready_epoch=time.time() if up else None, model=model)
     if up and goal_text:
@@ -1577,6 +1733,12 @@ def cmd_prompt(args):
         if already_primed(root, c, lane["worktree"], ex, session):
             fail("this lane already received its goal; a goal is sent once", change=c, session=session,
                  goal_sent_at=primed)
+        if ex["startup_check"]:
+            refused = ex["startup_check"](target, text)
+            if refused:
+                stopped = stop_agent(target, agent.get("pane_id"))
+                fail(refused + "; nothing was sent" + ("" if stopped else "; the agent did not stop, quit it by hand"),
+                     change=c, pane_tail=pane_tail(text))
         body = GOAL_TEXT.format(c=c, skill=skill_phrase(ex, c, lane["worktree"]))
         message = ("/goal " + body) if args.goal else body
         waited = wait_gap(root, executor, "goal_epoch")
