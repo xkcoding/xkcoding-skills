@@ -302,15 +302,29 @@ def project_config_hits(paths, names, exempt=()):
     return hits
 
 
-def read_pane(target):
-    rc, out, _ = run(["herdr", "agent", "read", target, "--source", "visible"])
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def strip_ansi(text):
+    return ANSI.sub("", text or "")
+
+
+def read_pane(target, ansi=False):
+    """The visible screen; with colour codes when an executor tells typed text from a dimmed hint by them."""
+    extra = ["--ansi"] if ansi else []
+    rc, out, _ = run(["herdr", "agent", "read", target, "--source", "visible"] + extra)
     if rc != 0 or out.lstrip().startswith('{"error"'):
-        rc, out, _ = run(["herdr", "pane", "read", target, "--source", "visible"])
+        rc, out, _ = run(["herdr", "pane", "read", target, "--source", "visible"] + extra)
     return out if rc == 0 else ""
 
 
+def screen_of(ex, target):
+    """The screen as the executor's pane_state reads it."""
+    return read_pane(target, ansi=bool(ex.get("pane_ansi")))
+
+
 def pane_tail(text, n=24):
-    return "\n".join([ln.rstrip() for ln in text.splitlines() if ln.strip()][-n:])
+    return "\n".join([ln.rstrip() for ln in strip_ansi(text).splitlines() if ln.strip()][-n:])
 
 
 def first_line(cmd, cwd=None):
@@ -857,7 +871,37 @@ CLAUDE_RULE = re.compile(r"^\s*─{3,}")
 CLAUDE_RESUME = re.compile(r"Resume this session with|claude --resume")
 # Trust and import questions, permission requests and the /goal panel (known-behaviors).
 CLAUDE_DIALOG = re.compile(r"enter to confirm|esc to (?:cancel|close|disable)|Do you want to|^\s*❯\s*\d+\.")
-CLAUDE_HINT = re.compile(r'^Try "')  # the grey suggestion in an empty input box
+SGR = re.compile(r"\x1b\[([0-9;]*)m")
+
+
+def typed_part(raw):
+    """What a line holds in the terminal's own colour, with dimmed or grey spans (Claude Code's hints and suggested
+    prompts in an empty input box) left out. Plain text without colour codes is all typed."""
+    out, hidden, pos = [], False, 0
+    for m in list(SGR.finditer(raw)) + [None]:
+        end = m.start() if m else len(raw)
+        if not hidden:
+            out.append(ANSI.sub("", raw[pos:end]))
+        if not m:
+            break
+        codes = [c for c in m.group(1).split(";") if c != ""] or ["0"]
+        i = 0
+        while i < len(codes):
+            c = codes[i]
+            if c in ("0", "22", "39"):
+                hidden = False
+            elif c in ("2", "90"):
+                hidden = True
+            elif c == "38" and i + 4 < len(codes) and codes[i + 1] == "2":
+                r, g, b = (int(x) for x in codes[i + 2:i + 5])
+                hidden = r == g == b and r <= 200
+                i += 4
+            elif c == "38" and i + 2 < len(codes) and codes[i + 1] == "5":
+                hidden = 232 <= int(codes[i + 2]) <= 250
+                i += 2
+            i += 1
+        pos = m.end()
+    return "".join(out)
 
 
 def claude_label():
@@ -874,9 +918,11 @@ def claude_launch_flags(strict, common_git_dir, policy_file, goal_text):
 
 
 def claude_pane_state(text):
-    """ready = an empty input box (or its grey hint) between two rules; typed = text in it; working = the
-    interrupt hint below it; dialog = a question to answer. Conservative: when unsure, not ready."""
-    lines = [ln for ln in (text or "").splitlines() if ln.strip()]
+    """ready = an empty input box (or only its dimmed hint) between two rules; typed = text in the terminal's own
+    colour in it; working = the interrupt hint below it; dialog = a question to answer. Reads the screen with colour
+    codes (pane_ansi): a dimmed suggestion and typed text look the same in plain text. When unsure, not ready."""
+    raw_lines = [ln for ln in (text or "").splitlines() if strip_ansi(ln).strip()]
+    lines = [strip_ansi(ln) for ln in raw_lines]
     rules = [i for i, ln in enumerate(lines) if CLAUDE_RULE.match(ln)]
     resume_at = max([i for i, ln in enumerate(lines) if CLAUDE_RESUME.search(ln)] or [-1])
     # Claude Code leaves its last frame above the resume hint when it exits.
@@ -892,10 +938,24 @@ def claude_pane_state(text):
         return "working"
     if not box or not box[0].lstrip().startswith("❯"):
         return "unknown"
-    content = box[0].lstrip()[1:].strip()
-    if len(box) == 1 and (not content or CLAUDE_HINT.match(content)):
-        return "ready"
-    return "typed"
+    typed = typed_part(raw_lines[rules[-2] + 1]).strip().lstrip("❯").strip()
+    return "ready" if len(box) == 1 and not typed else "typed"
+
+
+def claude_send(agent, message):
+    """Submit a prompt to a claude lane. Claude Code takes any text arriving at once as a paste, and a slash
+    command inside a paste is not run (known-behaviors): the command name is typed first, the rest pasted after it,
+    then enter. Returns (rc, herdr's JSON or None) like a herdr call."""
+    pane = agent.get("pane_id")
+    if not (message.startswith("/") and " " in message and pane):
+        return jrun(["herdr", "agent", "prompt", agent_ref(agent), message])
+    command, rest = message.split(" ", 1)
+    for step in (["send-text", pane, command + " "], ["send-text", pane, rest]):
+        rc, data = jrun(["herdr", "pane"] + step)
+        if rc != 0:
+            return rc, data
+        time.sleep(1)
+    return jrun(["herdr", "pane", "send-keys", pane, "enter"])
 
 
 def claude_transcript(session):
@@ -985,7 +1045,7 @@ CLAUDE_SETTINGS_WARNING = re.compile(
 
 def claude_settings_warning(text):
     """The first line of the pane that warns about ignored settings, or None."""
-    for line in (text or "").splitlines():
+    for line in strip_ansi(text).splitlines():
         if CLAUDE_SETTINGS_WARNING.search(line):
             return line.strip()
     return None
@@ -1104,6 +1164,10 @@ EXECUTORS = {
         "resume": "/goal resume",
         # None, or what lists every model that answered in a lane (worktree -> [model]), read at verification.
         "models_used": None,
+        # Whether pane_state reads the screen with colour codes.
+        "pane_ansi": False,
+        # None (herdr agent prompt), or what submits a prompt: (agent, message) -> (rc, json).
+        "send": None,
     },
     "omp": {
         # A plain path: the lane-guard blocks skill:// (omp resolves it outside the sandbox, through symlinks).
@@ -1136,6 +1200,8 @@ EXECUTORS = {
         "startup_check": None,
         "resume": "/goal resume",
         "models_used": None,
+        "pane_ansi": False,
+        "send": None,
     },
     "agy": {
         # agy finds .agents/skills/ and loads a skill named in plain words (known-behaviors).
@@ -1170,6 +1236,8 @@ EXECUTORS = {
         "startup_check": None,
         "resume": None,
         "models_used": None,
+        "pane_ansi": False,
+        "send": None,
     },
     "claude": {
         # The user's skills are not loaded in a claude lane (its user settings source is left out): a plain path.
@@ -1203,6 +1271,9 @@ EXECUTORS = {
         # Claude Code's /goal has no resume.
         "resume": None,
         "models_used": claude_models_used,
+        # A dimmed suggestion in the input box looks like typed text without colours.
+        "pane_ansi": True,
+        "send": claude_send,
     },
 }
 
@@ -1645,7 +1716,7 @@ def cmd_launch(args):
         # herdr can report readiness before the TUI is drawn (an extension still being fetched, say).
         deadline = time.time() + SETTLE_S
         while True:
-            text = read_pane(name) or read_pane(pane)
+            text = screen_of(ex, name) or screen_of(ex, pane)
             state = ex["pane_state"](text)
             # A relaunched pane still shows the last frame of the agent that exited before, while the new one,
             # already listed by herdr, has not drawn yet.
@@ -1664,7 +1735,7 @@ def cmd_launch(args):
         time.sleep(5)  # the foreground is the shell already; give it time to reach its prompt
         name, err, text, state = start()
         start_retried = "start_refused"
-    elif (state in ("unknown", "exited") and not re.search(ex["exit_trace"], text or "")
+    elif (state in ("unknown", "exited") and not re.search(ex["exit_trace"], strip_ansi(text))
             and not agents_in(herdr_agents(), lane["worktree"]) and shell and fg == [shell]):
         run(["herdr", "pane", "send-keys", pane, "ctrl+c"])
         name, err, text, state = start()
@@ -1719,14 +1790,14 @@ def confirm_submitted(target, ex, message):
     very message, and only then: anything else in the box (a dialog, say) must never receive an enter."""
     if wait_working(target):
         return "working"
-    text = read_pane(target)
+    text = screen_of(ex, target)
     state = ex["pane_state"](text)
     if state != "typed":
         return "left_input_box" if state in ("ready", "working") else "unclear:" + state
     if compact(message)[:40] not in compact(ex["input_box"](text)):
         return "unclear:box_holds_other_text"
     rc, _, _ = run(["herdr", "agent", "send-keys", target, "enter"])
-    if rc == 0 and (wait_working(target) or ex["pane_state"](read_pane(target)) != "typed"):
+    if rc == 0 and (wait_working(target) or ex["pane_state"](screen_of(ex, target)) != "typed"):
         return "enter_pressed"
     return "still_in_input_box"
 
@@ -1759,7 +1830,7 @@ def cmd_prompt(args):
     # Never type into a turn that is in flight: codex drops slash commands mid-turn and queues plain text.
     if agent.get("agent_status") == "working":
         fail("the lane is working; nothing was sent", change=c)
-    text = read_pane(target)
+    text = screen_of(ex, target)
     state = ex["pane_state"](text)
     if state != "ready":
         fail("the pane is not at an idle composer (state: {}); nothing was sent".format(state),
@@ -1793,7 +1864,7 @@ def cmd_prompt(args):
     else:
         message = CONTINUE_TEXT.format(c=c, skill=skill_phrase(ex, c, lane["worktree"]))
 
-    rc, data = jrun(["herdr", "agent", "prompt", target, message])
+    rc, data = ex["send"](agent, message) if ex["send"] else jrun(["herdr", "agent", "prompt", target, message])
     if args.goal or args.plain:
         # Marked even when the call errors: an interrupted prompt call has usually delivered its text.
         book_update(root, c, goal_sent_at=now(), goal_epoch=time.time(), goal_mode="goal" if args.goal else "plain")
@@ -1880,7 +1951,7 @@ def lane_overview(root, lane, agents, book, remote_heads, route):
 
     status = (agent or {}).get("agent_status")
     if agent and executor and EXECUTORS[executor]["status_hides_dialogs"] and status != "blocked":
-        if EXECUTORS[executor]["pane_state"](read_pane(agent_ref(agent))) == "dialog":
+        if EXECUTORS[executor]["pane_state"](screen_of(EXECUTORS[executor], agent_ref(agent))) == "dialog":
             status = "blocked"
             info["agent"]["status"] = "blocked (dialog in pane)"
     goal = (info.get("goal") or {}).get("goal_status")
