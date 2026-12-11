@@ -845,6 +845,10 @@ EXECUTORS = {
         "model": None,
         "strict": True,
         "goal_state": True,
+        # Checked once the agent is ready and before any goal: None, or why the lane must be stopped.
+        "startup_check": None,
+        # The command that resumes a parked goal, or None when the executor has none.
+        "resume": "/goal resume",
     },
     "omp": {
         # A plain path: the lane-guard blocks skill:// (omp resolves it outside the sandbox, through symlinks).
@@ -874,6 +878,8 @@ EXECUTORS = {
         "model": omp_default_model,
         "strict": True,
         "goal_state": True,
+        "startup_check": None,
+        "resume": "/goal resume",
     },
     "agy": {
         # agy finds .agents/skills/ and loads a skill named in plain words (known-behaviors).
@@ -905,6 +911,8 @@ EXECUTORS = {
         "strict": "every git command of an agy lane leaves agy's sandbox, so a strict posture would stop the "
                   "lane for a human at every commit",
         "goal_state": False,
+        "startup_check": None,
+        "resume": None,
     },
 }
 
@@ -1475,10 +1483,10 @@ def cmd_prompt(args):
         message = ("/goal " + body) if args.goal else body
         waited = wait_gap(root, executor, "goal_epoch")
     elif args.resume:
-        if not ex["goal_state"]:
-            fail("{} reports no goal state, so there is no goal to resume; nothing was sent".format(executor),
-                 change=c)
-        message = "/goal resume"
+        if not ex["resume"]:
+            why = "reports no goal state" if not ex["goal_state"] else "has no command that resumes a goal"
+            fail("{} {}, so there is no goal to resume; nothing was sent".format(executor, why), change=c)
+        message = ex["resume"]
     elif args.correct:
         message = CORRECT_TEXT.format(c=c, detail=args.correct.strip())
     else:
