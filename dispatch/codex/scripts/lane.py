@@ -5,7 +5,8 @@ The same file ships in both skills (dispatch/sync-engine.sh keeps the copies ide
 depends on the agent running in a lane lives in the EXECUTORS table; a lane's executor is read from the
 agent herdr reports in its worktree, else from the bookkeeping.
 
-Every subcommand prints exactly one JSON object and never raises.
+Every subcommand prints exactly one JSON object and never raises. Inside a dispatched lane (DISPATCH_LANE set)
+only `list` and a read-only `forge` run.
 Exit code: 0 = done, 1 = refused or failed (see "error"), 2 = usage.
 
   plan [<change> ...] [--executor E] [--strict]
@@ -50,6 +51,7 @@ START_TIMEOUT_MS = 120000
 SETTLE_S = 90
 START_REFUSED = "agent_start_input_failed"  # herdr typed nothing: the pane was not reading a long line yet
 MAX_PUBLISH_ATTEMPTS = 3
+LANE_MARK = "DISPATCH_LANE"  # set in a claude lane's environment; the engine refuses to act from inside a lane
 
 # {skill} is how the executor names the OpenSpec apply skill (EXECUTORS[...]["skill"]).
 GOAL_TEXT = (
@@ -1870,6 +1872,12 @@ def main():
     if args.cmd not in handlers:
         ap.print_help()
         sys.exit(2)
+    # A claude lane carries LANE_MARK (its policy's env): from inside a lane, only reading is allowed, so a lane
+    # can never create, start, steer or publish lanes of its own (design D8).
+    lane_mark = os.environ.get(LANE_MARK)
+    if lane_mark and not (args.cmd == "list" or (args.cmd == "forge" and not args.set and not args.forget)):
+        fail("refused inside a dispatched lane ({}={}): lanes cannot dispatch, steer or publish lanes".format(
+            LANE_MARK, lane_mark), command=args.cmd)
     try:
         handlers[args.cmd](args)
     except SystemExit:
