@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""lane.py - the mechanical half of /dispatch:codex and /dispatch:omp.
+"""lane.py - the mechanical half of /dispatch:codex, /dispatch:omp, /dispatch:agy and /dispatch:claude.
 
-The same file ships in both skills (dispatch/sync-engine.sh keeps the copies identical). Everything that
+The same file ships in every executor skill (dispatch/sync-engine.sh keeps the copies identical). Everything that
 depends on the agent running in a lane lives in the EXECUTORS table; a lane's executor is read from the
 agent herdr reports in its worktree, else from the bookkeeping.
 
-Every subcommand prints exactly one JSON object and never raises.
+Every subcommand prints exactly one JSON object and never raises. Inside a dispatched lane (DISPATCH_LANE set)
+only `list` and a read-only `forge` run.
 Exit code: 0 = done, 1 = refused or failed (see "error"), 2 = usage.
 
   plan [<change> ...] [--executor E] [--strict]
@@ -37,6 +38,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -50,6 +52,7 @@ START_TIMEOUT_MS = 120000
 SETTLE_S = 90
 START_REFUSED = "agent_start_input_failed"  # herdr typed nothing: the pane was not reading a long line yet
 MAX_PUBLISH_ATTEMPTS = 3
+LANE_MARK = "DISPATCH_LANE"  # set in a claude lane's environment; the engine refuses to act from inside a lane
 
 # {skill} is how the executor names the OpenSpec apply skill (EXECUTORS[...]["skill"]).
 GOAL_TEXT = (
@@ -755,6 +758,256 @@ def agy_readback(command, cwd, settings_file):
     return (data.get("command") or {}).get("data") or {}, None
 
 
+# ---------- claude (Claude Code) ----------
+
+FENCE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "lane-fence.py")
+# What a SessionStart hook reports to herdr; the lane loads no user settings, so its policy carries the hook.
+CLAUDE_SESSION_MATCHER = "^(startup|resume|clear|compact|fork)$"
+
+
+def claude_settings_path(root, change):
+    return os.path.join(os.path.dirname(bookkeeping_path(root)), change + "-claude-settings.json")
+
+
+def herdr_integration_file(name):
+    """The file herdr installed for one of its integrations, from `herdr integration status`, or None."""
+    rc, out, _ = run(["herdr", "integration", "status"], timeout=30)
+    for line in out.splitlines() if rc == 0 else ():
+        m = re.match(r"^\s*{}:\s*(current|outdated)\b.*\((/[^()]+)\)\s*$".format(re.escape(name)), line)
+        if m:
+            return m.group(2)
+    return None
+
+
+def claude_policy(root, change, worktree, common_git_dir, strict):
+    """Session-only settings for a claude lane, loaded with --settings while the user's own settings source is left
+    out (design D2). Claude Code's sandbox covers the shell only: the file tools are confined by the fence hook. The
+    main checkout itself is never named in a deny rule, because an Edit deny also becomes a sandbox write deny that
+    overrides allowWrite, and a deny over the whole checkout would cover .git and make every commit fail."""
+    if not os.path.isfile(FENCE):
+        fail("lane-fence.py is not next to this script; a claude lane is launched with /dispatch:claude",
+             fence=FENCE)
+    hook = herdr_integration_file("claude")
+    if not hook or not os.path.isfile(hook):
+        fail("herdr's claude integration is not installed; run `herdr integration install claude` yourself, "
+             "then launch again", change=change)
+    admin = real(git_out(["rev-parse", "--path-format=absolute", "--git-dir"], worktree))
+    if not admin or real(admin) == real(common_git_dir):
+        fail("cannot find this lane's worktree admin directory", worktree=worktree)
+    home = os.path.expanduser("~")
+    domains = []
+    for d in PUBLIC_REGISTRIES + registry_hosts(worktree):
+        if d not in domains:
+            domains.append(d)
+    store = pnpm_store(worktree)
+    # Claude Code's sandbox lets the shell write the temp directory; a repository under it would be writable whole.
+    for tmp in {real(os.environ.get("TMPDIR") or tempfile.gettempdir()), real("/tmp")}:
+        for label, path in (("main checkout", root), ("common git directory", common_git_dir)):
+            if path_overlaps(real(path), tmp):
+                fail("the {} {} is under {}, which Claude Code's sandbox may leave writable; move the repository "
+                     "elsewhere to dispatch it to Claude Code".format(label, real(path), tmp), change=change)
+    # A cache directory that holds the repository (a checkout under ~/.cache, say) would open it all to the shell.
+    caches = [d for d in guard_cache_dirs(worktree, store)
+              if not any(path_overlaps(real(d), real(p)) for p in (root, common_git_dir))]
+
+    def edit(path):  # "//" anchors a permission rule at the filesystem root
+        return "Edit(/{})".format(path)
+
+    deny = [edit(os.path.join(common_git_dir, d, "**")) for d in ("hooks", "info")]
+    deny += [edit(os.path.join(common_git_dir, f)) for f in ("config", "HEAD", "index")]
+    deny += [edit(os.path.join(admin, f)) for f in ("commondir", "gitdir", "config.worktree")]
+    secrets = [os.path.join(home, d) for d in GUARD_DENY_READ]
+    for path in secrets:
+        deny += ["Read(/{})".format(path), "Read(/{}/**)".format(path)]
+    fence = "python3 {} {} {}".format(shlex.quote(FENCE), shlex.quote(real(worktree)), "ask" if strict else "block")
+    settings = {
+        "env": {LANE_MARK: change, "pnpm_config_store_dir": store, "npm_config_store_dir": store},
+        "hooks": {
+            "SessionStart": [{"matcher": CLAUDE_SESSION_MATCHER,
+                              "hooks": [{"type": "command", "command": "bash {} session".format(shlex.quote(hook)),
+                                         "timeout": 10}]}],
+            "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                            "hooks": [{"type": "command", "command": fence, "timeout": 10}]}],
+        },
+        "permissions": {"deny": deny},
+        "sandbox": {
+            "enabled": True,
+            "failIfUnavailable": True,
+            "allowUnsandboxedCommands": False,
+            "autoAllowBashIfSandboxed": True,
+            "network": {"allowedDomains": domains, "allowLocalBinding": True},
+            # Of the shared git directory only what a commit writes, plus this lane's admin directory; the files
+            # in it that point git elsewhere are denied above (same reasoning as the omp policy).
+            "filesystem": {
+                "allowWrite": [os.path.join(common_git_dir, d) for d in
+                               ("objects", "refs", "logs", "lfs", "reftable", "packed-refs", "packed-refs.lock")]
+                              + [admin] + [d for i, d in enumerate(caches) if d not in caches[:i]],
+                "denyRead": secrets,
+            },
+        },
+    }
+    path = claude_settings_path(root, change)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump(settings, fh, indent=2)
+    return path
+
+
+CLAUDE_RULE = re.compile(r"^\s*─{3,}")
+CLAUDE_RESUME = re.compile(r"Resume this session with|claude --resume")
+# Trust and import questions, permission requests and the /goal panel (known-behaviors).
+CLAUDE_DIALOG = re.compile(r"enter to confirm|esc to (?:cancel|close|disable)|Do you want to|^\s*❯\s*\d+\.")
+CLAUDE_HINT = re.compile(r'^Try "')  # the grey suggestion in an empty input box
+
+
+def claude_label():
+    version = first_line(["claude", "--version"])
+    m = re.match(r"^\s*([0-9][0-9A-Za-z.+-]*)", version or "")
+    return "Claude Code " + m.group(1) if m else "Claude Code (version unknown)"
+
+
+def claude_launch_flags(strict, common_git_dir, policy_file, goal_text):
+    # The user's settings source is left out (plugins, user skills, MCP servers and hooks); the policy brings back
+    # herdr's session hook. auto is ignored in project settings, so the mode is a flag (design D2, D3).
+    return ["--setting-sources", "project,local", "--permission-mode", "acceptEdits" if strict else "auto",
+            "--settings", policy_file]
+
+
+def claude_pane_state(text):
+    """ready = an empty input box (or its grey hint) between two rules; typed = text in it; working = the
+    interrupt hint below it; dialog = a question to answer. Conservative: when unsure, not ready."""
+    lines = [ln for ln in (text or "").splitlines() if ln.strip()]
+    rules = [i for i, ln in enumerate(lines) if CLAUDE_RULE.match(ln)]
+    resume_at = max([i for i, ln in enumerate(lines) if CLAUDE_RESUME.search(ln)] or [-1])
+    # Claude Code leaves its last frame above the resume hint when it exits.
+    if resume_at >= 0 and resume_at > (rules[-1] if rules else -1):
+        return "exited"
+    if any(CLAUDE_DIALOG.search(ln) for ln in lines[-25:]):
+        return "dialog"
+    if len(rules) < 2:
+        return "unknown"
+    box = lines[rules[-2] + 1:rules[-1]]
+    below = lines[rules[-1] + 1:]
+    if any("esc to interrupt" in ln for ln in below):
+        return "working"
+    if not box or not box[0].lstrip().startswith("❯"):
+        return "unknown"
+    content = box[0].lstrip()[1:].strip()
+    if len(box) == 1 and (not content or CLAUDE_HINT.match(content)):
+        return "ready"
+    return "typed"
+
+
+def claude_transcript(session):
+    """The transcript file of a Claude Code session id (herdr reports the id, not the path), or None."""
+    if not session:
+        return None
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    found = []
+    try:
+        for d in os.listdir(os.path.join(base, "projects")):
+            path = os.path.join(base, "projects", d, session + ".jsonl")
+            if os.path.isfile(path):
+                found.append(path)
+    except OSError:
+        return None
+    return max(found, key=os.path.getmtime) if found else None
+
+
+def claude_goal_probe(session):
+    """Claude Code records each /goal evaluation in the session transcript as a goal_status attachment: met false
+    while the goal runs (the first one marked sentinel), met true once the evaluator judged it met (design D5)."""
+    path = claude_transcript(session)
+    if not path:
+        return {"probe": "unavailable", "reason": "no transcript for this session yet"}
+    last = None
+    try:
+        with open(path, errors="replace") as fh:
+            for line in fh:
+                if '"goal_status"' not in line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                att = entry.get("attachment") if isinstance(entry, dict) else None
+                if isinstance(att, dict) and att.get("type") == "goal_status":
+                    last = att
+    except OSError as exc:
+        return {"probe": "unavailable", "reason": str(exc)}
+    if not last:
+        return {"probe": "unavailable", "reason": "no goal recorded in this session"}
+    return {"probe": "ok", "goal_status": "complete" if last.get("met") is True else "active",
+            "tokens_used": last.get("tokens"), "iterations": last.get("iterations")}
+
+
+def claude_models_used(worktree):
+    """Every model that answered in the lane, in order of first use, from the transcripts Claude Code keeps per
+    working directory (~/.claude/projects/<cwd with every other character as "-">/*.jsonl). A lane's worktree is
+    its own, so every session there belongs to the lane, relaunches included (design D7)."""
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    target = real(worktree)
+    folder = os.path.join(base, "projects", re.sub(r"[^A-Za-z0-9]", "-", target))
+    try:
+        files = sorted((os.path.join(folder, f) for f in os.listdir(folder) if f.endswith(".jsonl")),
+                       key=os.path.getmtime)
+    except OSError:
+        return []
+    models = []
+    for path in files:
+        try:
+            with open(path, errors="replace") as fh:
+                for line in fh:
+                    if '"assistant"' not in line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(entry, dict) or entry.get("type") != "assistant":
+                        continue
+                    if entry.get("cwd") and real(entry["cwd"]) != target:
+                        continue
+                    model = (entry.get("message") or {}).get("model")
+                    # Local messages carry "<synthetic>"; only real model ids count.
+                    if isinstance(model, str) and model.startswith("claude-") and model not in models:
+                        models.append(model)
+        except OSError:
+            continue
+    return models
+
+
+# Start-up notices that mean part of the lane's settings was not taken up (known-behaviors).
+CLAUDE_SETTINGS_WARNING = re.compile(
+    r"never matches|settings? (?:error|invalid)|invalid settings|(?:failed|unable) to (?:load|parse|read) settings"
+    r"|sandbox[^\n]{0,40}(?:unavailable|not available|failed)", re.I)
+
+
+def claude_settings_warning(text):
+    """The first line of the pane that warns about ignored settings, or None."""
+    for line in (text or "").splitlines():
+        if CLAUDE_SETTINGS_WARNING.search(line):
+            return line.strip()
+    return None
+
+
+def claude_startup_check(name, text):
+    """None when the session took up its policy, else why not (design D4). Only the policy's own SessionStart hook
+    reports a session to herdr (the user's settings are not loaded), so a session id proves the file was read."""
+    warning = claude_settings_warning(text) or claude_settings_warning(read_pane(name))
+    if warning:
+        return "Claude Code warned about the lane's settings: " + warning
+    deadline = time.time() + START_TIMEOUT_MS / 1000.0
+    while True:
+        agent = next((a for a in (herdr_agents() or []) if a.get("name") == name), None)
+        if agent and (agent.get("agent_session") or {}).get("value"):
+            return None
+        if time.time() > deadline:
+            return ("herdr reports no Claude Code session for the lane, so its settings file was not read "
+                    "(the session hook lives only there)")
+        time.sleep(2)
+
+
 def path_overlaps(a, b):
     return a == b or a.startswith(b.rstrip(os.sep) + os.sep) or b.startswith(a.rstrip(os.sep) + os.sep)
 
@@ -845,6 +1098,12 @@ EXECUTORS = {
         "model": None,
         "strict": True,
         "goal_state": True,
+        # Checked once the agent is ready and before any goal: None, or why the lane must be stopped.
+        "startup_check": None,
+        # The command that resumes a parked goal, or None when the executor has none.
+        "resume": "/goal resume",
+        # None, or what lists every model that answered in a lane (worktree -> [model]), read at verification.
+        "models_used": None,
     },
     "omp": {
         # A plain path: the lane-guard blocks skill:// (omp resolves it outside the sandbox, through symlinks).
@@ -874,6 +1133,9 @@ EXECUTORS = {
         "model": omp_default_model,
         "strict": True,
         "goal_state": True,
+        "startup_check": None,
+        "resume": "/goal resume",
+        "models_used": None,
     },
     "agy": {
         # agy finds .agents/skills/ and loads a skill named in plain words (known-behaviors).
@@ -905,6 +1167,42 @@ EXECUTORS = {
         "strict": "every git command of an agy lane leaves agy's sandbox, so a strict posture would stop the "
                   "lane for a human at every commit",
         "goal_state": False,
+        "startup_check": None,
+        "resume": None,
+        "models_used": None,
+    },
+    "claude": {
+        # The user's skills are not loaded in a claude lane (its user settings source is left out): a plain path.
+        "skill": "the openspec-apply-change skill: read {skill_md} first and follow it",
+        "goal_probe": claude_goal_probe,
+        "pane_state": claude_pane_state,
+        "launch_flags": claude_launch_flags,
+        "label": claude_label,
+        "default_posture": "auto",
+        "goal_at_launch": False,
+        # The policy's SessionStart hook reports the session before any turn, so a session proves nothing.
+        "session_proves_primed": False,
+        "confirm_submit": False,
+        # herdr reports idle while the external-imports question is open (known-behaviors).
+        "status_hides_dialogs": True,
+        "input_box": None,
+        "exit_trace": r"claude --resume|Resume this session with",
+        # Loaded by Claude Code itself, outside its sandbox: settings with hooks and permissions, skills and
+        # subagents whose frontmatter may carry hooks, MCP servers. .cc-writes is its own bookkeeping.
+        "project_config": (".claude", ".mcp.json"),
+        "project_config_exempt": (".claude/.cc-writes",),
+        "launch_gap": 0,
+        "startup_problem": None,
+        "policy": claude_policy,
+        "preflight": None,
+        # Read from the transcript when the lane is verified: a session can switch models midway (design D7).
+        "model": None,
+        "strict": True,
+        "goal_state": True,
+        "startup_check": claude_startup_check,
+        # Claude Code's /goal has no resume.
+        "resume": None,
+        "models_used": claude_models_used,
     },
 }
 
@@ -1386,6 +1684,11 @@ def cmd_launch(args):
     # An executor given its goal at start-up may already be working (herdr can even wait for that turn to end
     # before it reports the agent ready, known-behaviors O14).
     up = (state in ("ready", "dialog") or (ex["goal_at_launch"] and state == "working")) and not problem
+    # A start-up dialog is answered first (by the user); the check then runs again before the goal is sent.
+    refused = ex["startup_check"](name, text) if up and state == "ready" and ex["startup_check"] else None
+    if refused:
+        stopped = stop_agent(name, pane)
+        up, problem = False, refused + ("" if stopped else "; the agent did not stop, quit it by hand")
     book_update(root, args.change, executor=args.executor, posture=posture, agent_name=name,
                 ready_epoch=time.time() if up else None, model=model)
     if up and goal_text:
@@ -1471,14 +1774,20 @@ def cmd_prompt(args):
         if already_primed(root, c, lane["worktree"], ex, session):
             fail("this lane already received its goal; a goal is sent once", change=c, session=session,
                  goal_sent_at=primed)
+        if ex["startup_check"]:
+            refused = ex["startup_check"](target, text)
+            if refused:
+                stopped = stop_agent(target, agent.get("pane_id"))
+                fail(refused + "; nothing was sent" + ("" if stopped else "; the agent did not stop, quit it by hand"),
+                     change=c, pane_tail=pane_tail(text))
         body = GOAL_TEXT.format(c=c, skill=skill_phrase(ex, c, lane["worktree"]))
         message = ("/goal " + body) if args.goal else body
         waited = wait_gap(root, executor, "goal_epoch")
     elif args.resume:
-        if not ex["goal_state"]:
-            fail("{} reports no goal state, so there is no goal to resume; nothing was sent".format(executor),
-                 change=c)
-        message = "/goal resume"
+        if not ex["resume"]:
+            why = "reports no goal state" if not ex["goal_state"] else "has no command that resumes a goal"
+            fail("{} {}, so there is no goal to resume; nothing was sent".format(executor, why), change=c)
+        message = ex["resume"]
     elif args.correct:
         message = CORRECT_TEXT.format(c=c, detail=args.correct.strip())
     else:
@@ -1695,7 +2004,10 @@ def cmd_record_verify(args):
              "verified_at: " + now(),
              "executor: " + (EXECUTORS[executor]["label"]() if executor else "unknown (no agent and no record)"),
              "approval_posture: " + book.get("posture", "unknown")]
-    if book.get("model"):
+    used = EXECUTORS[executor]["models_used"](wt) if executor and EXECUTORS[executor]["models_used"] else None
+    if used:
+        lines.append("model: " + ", ".join(used))
+    elif book.get("model"):
         lines.append("model: " + book["model"])
     lines += ["verified_by: orchestrator (re-ran every check below inside the lane worktree)", "",
              "## Checks", "", "| Task | Check | Result | Evidence |", "|---|---|---|---|"]
@@ -1862,6 +2174,12 @@ def main():
     if args.cmd not in handlers:
         ap.print_help()
         sys.exit(2)
+    # A claude lane carries LANE_MARK (its policy's env): from inside a lane, only reading is allowed, so a lane
+    # can never create, start, steer or publish lanes of its own (design D8).
+    lane_mark = os.environ.get(LANE_MARK)
+    if lane_mark and not (args.cmd == "list" or (args.cmd == "forge" and not args.set and not args.forget)):
+        fail("refused inside a dispatched lane ({}={}): lanes cannot dispatch, steer or publish lanes".format(
+            LANE_MARK, lane_mark), command=args.cmd)
     try:
         handlers[args.cmd](args)
     except SystemExit:

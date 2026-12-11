@@ -8,7 +8,7 @@
 - [x] 1.6 `project_config` 匹配对 claude 生效：`(".claude", ".mcp.json")`，豁免 `.claude/.cc-writes`（design D6）（验证：用 `runpy` 调匹配函数，输入 `.claude/settings.json`、`.Claude/skills/x/SKILL.md`、`.mcp.json`、`.claude/.cc-writes/a`、`src/a.py`，只有前三个命中）
 - [x] 1.7 `record-verify` 对 claude lane 从 transcript 收集所有 assistant 消息的 `message.model`（去重保序）写进 `verify.md` 的出处行；其他执行者不变（design D7）（验证：构造一份含 `claude-opus-5-5` 与 `claude-opus-4-8` 两种 model 的 jsonl 与一条 claude lane 的记账，`record-verify` 写出的 `verify.md` 出处行依次列出两个模型；对 codex lane 的输出与改动前一致）
 - [x] 1.8 `doctor.sh` 支持 `--executor claude`（design D11）：版本、`claude auth status` 只取 `loggedIn` 与 `authMethod`、herdr 的 `claude` 集成及 hook 路径、apply skill、平台、`verified_against`；不需要的工具不报缺失（验证：`bash dispatch/codex/scripts/doctor.sh --executor claude | python3 -m json.tool` 合法、输出里没有 e-mail 与组织名；`--executor codex|omp|agy` 的输出字段与改动前一致）
-- [ ] 1.9 `sync-engine.sh` 的目标加 `dispatch/claude/scripts`，运行一次同步（验证：`dispatch/sync-engine.sh --check` 退出码 0；`cmp dispatch/codex/scripts/lane.py dispatch/claude/scripts/lane.py` 无输出）
+- [x] 1.9 `sync-engine.sh` 的目标加 `dispatch/claude/scripts`，运行一次同步（验证：`dispatch/sync-engine.sh --check` 退出码 0；`cmp dispatch/codex/scripts/lane.py dispatch/claude/scripts/lane.py` 无输出）
 
 ## 2. `dispatch/claude/` skill
 

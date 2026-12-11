@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""lane.py - the mechanical half of /dispatch:codex and /dispatch:omp.
+"""lane.py - the mechanical half of /dispatch:codex, /dispatch:omp, /dispatch:agy and /dispatch:claude.
 
-The same file ships in both skills (dispatch/sync-engine.sh keeps the copies identical). Everything that
+The same file ships in every executor skill (dispatch/sync-engine.sh keeps the copies identical). Everything that
 depends on the agent running in a lane lives in the EXECUTORS table; a lane's executor is read from the
 agent herdr reports in its worktree, else from the bookkeeping.
 
