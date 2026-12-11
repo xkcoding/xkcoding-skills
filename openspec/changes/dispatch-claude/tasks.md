@@ -12,7 +12,7 @@
 
 ## 2. `dispatch/claude/` skill
 
-- [ ] 2.1 写 `dispatch/claude/scripts/lane-fence.py`（design D2'）：纯标准库、兼容 3.9，参数 worktree 与 `block|ask`，按 realpath 判断，解析失败即拒（验证：喂四份 hook JSON——worktree 内相对路径、主 checkout 绝对路径、worktree 内指向外部的软链、非法 JSON——依次得到放行（无输出、退出码 0）、deny、deny、deny；`ask` 模式下越界输出 `permissionDecision: "ask"`）
+- [x] 2.1 写 `dispatch/claude/scripts/lane-fence.py`（design D2'）：纯标准库、兼容 3.9，参数 worktree 与 `block|ask`，按 realpath 判断，解析失败即拒（验证：喂四份 hook JSON——worktree 内相对路径、主 checkout 绝对路径、worktree 内指向外部的软链、非法 JSON——依次得到放行（无输出、退出码 0）、deny、deny、deny；`ask` 模式下越界输出 `permissionDecision: "ask"`）
 - [ ] 2.2 写 `dispatch/claude/SKILL.md`，与 codex 的同构（design D12）：frontmatter、子命令、前置检查（`doctor.sh --executor claude`）、两种姿态、确认页文案（含额度共享与 lane 数、MCP 与连接器不屏蔽）、启动期询问的处理（design D9）、巡检表、验收发布（正文写 Claude Code 版本、实际模型与姿态）、技术事实（验证：`python3 skill-craft/scripts/check.py dispatch/claude` 无错误）
 - [ ] 2.3 写 `dispatch/claude/references/setup.md`（`claude auth login`、`herdr integration install claude`、`openspec init --scope global --tools claude` 或仓库内 init 并提交、要在 herdr pane 里运行；都只引导不执行）与 `references/known-behaviors.md`（design C1–C17 与未实测项，带日期与版本）（验证：`check.py dispatch/claude` 无死链、无孤儿文件；SKILL.md 的 References 索引列出这两个文件）
 - [ ] 2.4 更新 `dispatch/codex/SKILL.md`、`dispatch/omp/SKILL.md`、`dispatch/agy/SKILL.md`：入口说明加 `/dispatch:claude`，“三个执行者”一类句子改为四个，并写明往 claude lane 发东西按 `/dispatch:claude` 的规则（验证：`grep -n "agy" dispatch/{codex,omp}/SKILL.md` 出现的执行者列表处都带上 claude；`check.py` 对三个目录都无错误）
