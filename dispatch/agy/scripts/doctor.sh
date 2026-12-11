@@ -13,10 +13,10 @@
 set -uo pipefail
 
 # Versions the driver documentation was verified against (see verified-facts.md)
-VERIFIED_OPENSPEC="1.12.0"
+VERIFIED_OPENSPEC="2.3.0"
 VERIFIED_HERDR="0.9.5"
-VERIFIED_CODEX="0.172.0"
-VERIFIED_OMP="18.16.0"
+VERIFIED_CODEX="0.173.0"
+VERIFIED_OMP="19.4.11"
 VERIFIED_AGY="1.5.20"
 SANDBOX_RUNTIME="0.0.26"   # pinned in lane-guard/package.json
 

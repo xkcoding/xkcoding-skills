@@ -174,7 +174,7 @@ lane 的会话级 settings 留在 `~/.claude/dispatch/<repo-id>/<change>-agy-set
 
 ## 技术事实
 
-下面是 2026-11-27 在 herdr 0.9.0（antigravity-cli 集成 v3）、agy 1.5.18、openspec 1.12.0、Gemini 4 Neon (High)、macOS 上实测到的；2026-11-30 在 herdr 0.9.5、agy 1.5.20（集成 v4）、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
+下面是 2026-11-27 在 herdr 0.9.0（antigravity-cli 集成 v3）、agy 1.5.18、openspec 1.12.0、Gemini 4 Neon (High)、macOS 上实测到的；2026-11-30 在 herdr 0.9.5、agy 1.5.20（集成 v4）、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）。openspec 2.3.0 下只验证到 agy 1.5.28 会加载 `~/.gemini/config/skills` 里的 apply skill，完整 lane 未跑。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
 
 - `--settings` 只对本次会话生效、不落盘；`permissions` 写错结构（比如 `{"write_file(/x)":"deny"}`）不报错、被静默忽略——这就是 `launch` 先回读再启动的原因。
 - 会话级 `trustedWorkspaces` 让 agy 直接进入输入框，没有 trust 弹层，也不写用户配置。

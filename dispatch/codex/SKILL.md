@@ -164,7 +164,7 @@ gh pr merge <number> --squash --delete-branch   # GitLab: glab mr merge <iid>；
 
 ## 技术事实
 
-下面是 2026-09 在 herdr 0.9.0、codex 0.154–0.155、openspec 1.13.1 上实测到的；2026-11-30 在 herdr 0.9.5、codex 0.172.0、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
+下面是 2026-09 在 herdr 0.9.0、codex 0.154–0.155、openspec 1.13.1 上实测到的；2026-11-30 在 herdr 0.9.5、codex 0.172.0、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）；2026-12-10 在 codex 0.173.0、openspec 2.3.0（仓库里不提交 skill，只有家目录 `~/.agents/skills`）上再跑通一次。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
 
 - herdr 的 `agent_status` 不可靠：同一时刻三条都已完成的 lane 分别读出 `done`、`idle`、`working`。它只是辅助信号。
 - codex 工作期间 composer 依然可见；"有 composer"不等于"空闲"。

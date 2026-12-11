@@ -71,6 +71,8 @@
 - (2026-12-10, openspec 2.3.0) skill 只有一个正本目录：`--scope project` 写仓库的 `.agents/skills/openspec-*`（外加 `.openspec-target` 标记），`.claude/skills/openspec-*` 是指向它的软链；`--scope global` 写 `~/.agents/skills/`，仓库里只有 `openspec/`，`~/.claude/skills/` 与 `~/.gemini/config/skills/` 下是软链。`/opsx:*` 命令文件（`.claude/commands/opsx/`、`.omp/commands/`、`.agents/workflows/`）在 2.0 退役，`openspec update` 会删掉旧的；归档在 2.x 是 `openspec-archive-change` skill。
 - (2026-12-10, openspec 2.3.0) 2.x 的 apply skill 多了两样：项目可配置 lifecycle 动作（apply 前后让 agent 执行），以及 store（change 放在另一个注册过的 OpenSpec 仓库里）。dispatch 不支持 store：change 不在主 checkout 的 `openspec/changes/` 下时 `plan` 报 `no such change in the main checkout`。
 - (2026-12-10, openspec 2.3.0) `--tools oh-my-pi` 不建 omp 自己的目录，只提示 "Skills are in the universal skills folder"。omp 19.4.11 的二进制里写着 "Load skills from .agent/skills and .agents/skills (project walk-up + user home)"。lane-guard 的禁读名单含 `~/.omp/agent`，装在 `~/.omp/agent/skills` 的 skill lane 读不到，所以 goal 只会指向 `~/.agents/skills` 或 `~/.claude/skills`（解析软链后）的那份。
+- (2026-12-10, omp 19.4.11 + glm-5.4, openspec 2.3.0, 真实 lane) 仓库里没有提交任何 openspec skill，goal 写 `~/.agents/skills/openspec-apply-change/SKILL.md` 的绝对路径：第一次 `read` 就按这个路径读到（没有先试 `skill://`），沙箱里 openspec 独立二进制的 `status`、`instructions apply` 正常，1 task 一个 commit，到 `claims_done`，goal 自己 `complete`；`launch` 返回 `system_tmp: "open"`。
+- (2026-12-10, omp 19.4.11) `omp config get modelRoles --json` 的 `default` 带思考档位后缀（`zhipu-coding-plan/glm-5.4:medium`），`omp models --json` 里的是不带后缀的 `provider/id`；比对前要去掉 `:<档位>`。
 
 ## 没验证过的说法
 

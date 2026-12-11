@@ -50,7 +50,8 @@
 - (2026-12-10, openspec 2.3.0 独立二进制) `instructions apply --json` 的 `state`、`progress`、`tasks[].done|description` 与 1.x 相同；`missingArtifacts` 为空时不输出该字段；新增 `root`（在 lane worktree 里执行时是 worktree 自己，`source: "nearest"`）。change 不存在仍是退出码 1、`status[].message`。`list --json` 新增 `root`。`validate --strict` 新增"需求文本超过 500 字符"警告，长需求的 spec 会因此不过。
 - (2026-12-10, openspec 2.3.0) skill 只有一个正本目录：`--scope project` 写仓库的 `.agents/skills/openspec-*`（外加 `.openspec-target` 标记），`.claude/skills/openspec-*` 是指向它的软链；`--scope global` 写 `~/.agents/skills/`，仓库里只有 `openspec/`，`~/.claude/skills/` 与 `~/.gemini/config/skills/` 下是软链。`/opsx:*` 命令文件（`.claude/commands/opsx/`、`.omp/commands/`、`.agents/workflows/`）在 2.0 退役，`openspec update` 会删掉旧的；归档在 2.x 是 `openspec-archive-change` skill。
 - (2026-12-10, openspec 2.3.0) 2.x 的 apply skill 多了两样：项目可配置 lifecycle 动作（apply 前后让 agent 执行），以及 store（change 放在另一个注册过的 OpenSpec 仓库里）。dispatch 不支持 store：change 不在主 checkout 的 `openspec/changes/` 下时 `plan` 报 `no such change in the main checkout`。
-- (2026-12-10, openspec 2.3.0) `--scope global --tools antigravity` 在 `~/.gemini/config/skills/openspec-*` 建指向 `~/.agents/skills/` 的软链——这是 openspec 认定的 agy 用户级 skill 目录；agy 从这里加载的端到端结果见 2026-12-10 的条目（若无则未实测）。
+- (2026-12-10, openspec 2.3.0) `--scope global --tools antigravity` 在 `~/.gemini/config/skills/openspec-*` 建指向 `~/.agents/skills/` 的软链——这是 openspec 认定的 agy 用户级 skill 目录；2026-12-10 在 agy 1.5.28 上，lane worktree 里带会话级 settings 跑 `agy -p /skills --output-format json`（不起 turn、不耗额度），`openspec-apply-change` 的 `path` 是 `~/.gemini/config/skills/openspec-apply-change/SKILL.md`，说明 agy 会从这里加载。完整 lane 没跑成：Gemini 额度用尽（见下一条），未验证 2.3.0 下的 apply 全程。
+- (2026-12-10, agy 1.5.28) 额度用尽时 `/goal` 发出后 pane 里只出现 "⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 2h4m8s." 和一个 Error ID，然后回到空输入框；`list` 判为 `idle_unfinished`（0 commit）。续跑要等重置时间过去，催它没有用。
 
 ## 没验证过的说法
 
@@ -58,7 +59,7 @@
 
 - Auto 模式真正弹给人的审批框长什么样、怎么确认。实测全程没出现。认出"有弹层"即可：不按键，把原文交给用户。
 - `/goal` 跨 turn 续跑。实测的 change 一个 turn 就做完了。lane 停在一半时，按巡检表读 pane 再决定续跑。
-- 额度耗尽、登录失效时 lane 的表现，以及未登录时 `-p "/usage"` 的输出。doctor 按"不是 `SUCCESS` 或没有额度数据"判为未登录；判错时以用户在 agy 里看到的为准。
+- 登录失效时 lane 的表现，以及未登录时 `-p "/usage"` 的输出（额度耗尽的表现已在上面）。doctor 按"不是 `SUCCESS` 或没有额度数据"判为未登录；判错时以用户在 agy 里看到的为准。
 - Linux 上没有用户命名空间时 agy 是否会静默关掉沙箱、而 `/config` 仍报 `enableTerminalSandbox: true`。Windows 上 changelog 记过类似的降级；Linux 未实测，派发前提醒用户。
 - 用户自己配置的 `write_file` allow 规则与会话级 deny 规则谁优先。`launch` 遇到覆盖主 checkout 的 allow 规则就拒绝启动，所以这条不需要知道答案。
 - 长任务下的自动 compact（`AGY_CLI_AUTO_COMPACT_OVERRIDE`）与 context 占满时的行为。

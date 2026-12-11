@@ -173,7 +173,7 @@ lane 的策略文件与临时目录留在 `~/.claude/dispatch/<repo-id>/` 下（
 
 ## 技术事实
 
-下面是 2026-11-02 在 herdr 0.9.0（omp 集成 v9）、omp 18.15.0、sandbox-runtime 0.0.26、glm-5.3 上实测到的；2026-11-30 在 herdr 0.9.5、omp 18.16.0（集成 v10）、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
+下面是 2026-11-02 在 herdr 0.9.0（omp 集成 v9）、omp 18.15.0、sandbox-runtime 0.0.26、glm-5.3 上实测到的；2026-11-30 在 herdr 0.9.5、omp 18.16.0（集成 v10）、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）；2026-12-10 在 omp 19.4.11、glm-5.4、openspec 2.3.0（仓库里不提交 skill，goal 指向 `~/.agents/skills` 那份）上再跑通一次。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
 
 - `--goal` 随启动参数下达，omp 画出界面就开工；没有项目信任框。
 - herdr 一启动就报告 omp 的 session（一个 JSONL 路径），所以"有 session"不能证明什么；goal 状态从这个文件里读。一轮结束后 herdr 报 `idle`；herdr 会先于界面报就绪，`launch` 会等界面出来再判断。

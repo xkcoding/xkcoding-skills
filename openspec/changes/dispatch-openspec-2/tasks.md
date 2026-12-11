@@ -18,10 +18,10 @@
 
 ## 4. 端到端（隔离的 herdr session，仓库不提交任何 openspec skill，只有用户级）
 
-- [ ] 4.1 omp 派一个 1 task 的 change 跑到 `claims_done`，goal 里是用户级 `SKILL.md` 的绝对路径（验证：`launch` 与 `list` 输出；结束后没有残留探针 session 与 `~/.claude/dispatch/` 探针目录）
-- [ ] 4.2 agy 同上；若 agy 读不到 `~/.gemini/config/skills`，按 design 的风险条目去掉 agy 的用户级来源并记入 known-behaviors（验证：`list` 显示 `claims_done`，或 known-behaviors 有实测结论）
-- [ ] 4.3 codex 同上（验证：`list` 显示 `claims_done`）
-- [ ] 4.4 按 D5 更新 `VERIFIED_OPENSPEC` 与各执行者实测过的 `VERIFIED_*`、各 SKILL.md"技术事实"那一行（验证：`doctor.sh` 的 `verified_against` 与文档一致）
+- [x] 4.1 omp 派一个 1 task 的 change 跑到 `claims_done`，goal 里是用户级 `SKILL.md` 的绝对路径（验证：`launch` 与 `list` 输出；结束后没有残留探针 session 与 `~/.claude/dispatch/` 探针目录）
+- [ ] 4.2 agy 同上；若 agy 读不到 `~/.gemini/config/skills`，按 design 的风险条目去掉 agy 的用户级来源并记入 known-behaviors（验证：`list` 显示 `claims_done`，或 known-behaviors 有实测结论）。2026-12-10：`agy -p /skills` 证实 agy 1.5.28 会加载 `~/.gemini/config/skills` 里的 apply skill；完整 lane 因 Gemini 额度用尽未跑，额度重置后补
+- [x] 4.3 codex 同上（验证：`list` 显示 `claims_done`）
+- [x] 4.4 按 D5 更新 `VERIFIED_OPENSPEC` 与各执行者实测过的 `VERIFIED_*`、各 SKILL.md"技术事实"那一行（验证：`doctor.sh` 的 `verified_against` 与文档一致）
 
 ## Workflow follow-up
 
