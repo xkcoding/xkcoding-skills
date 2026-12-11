@@ -20,8 +20,8 @@
 ## 3. 仓库文档与注册
 
 - [x] 3.1 更新 `dispatch/README.md`：执行者列表与流程图、姿态表加 claude、前置条件、已知限制（文件工具靠 fence、MCP 与连接器不屏蔽、额度共享、Linux 未验证）、留在磁盘上的东西（`<change>-claude-settings.json`）、目录树（验证：README 中出现 `/dispatch:claude`、`lane-fence.py`、`-claude-settings.json`，目录树与 `ls dispatch/claude dispatch/claude/scripts` 一致）
-- [ ] 3.2 `.claude-plugin/marketplace.json` 的 dispatch 插件加 `./dispatch/claude` 并更新描述（验证：`python3 -m json.tool .claude-plugin/marketplace.json` 合法，skills 列表含 `./dispatch/claude`）
-- [ ] 3.3 仓库 `CLAUDE.md` 增加 `dispatch:claude` 小节，开发规范里的引擎同步说明改为四个目录；`CHANGELOG.md` 的 Unreleased 加 Added 条目（验证：两文件里能 grep 到 `dispatch:claude`）
+- [x] 3.2 `.claude-plugin/marketplace.json` 的 dispatch 插件加 `./dispatch/claude` 并更新描述（验证：`python3 -m json.tool .claude-plugin/marketplace.json` 合法，skills 列表含 `./dispatch/claude`）
+- [x] 3.3 仓库 `CLAUDE.md` 增加 `dispatch:claude` 小节，开发规范里的引擎同步说明改为四个目录；`CHANGELOG.md` 的 Unreleased 加 Added 条目（验证：两文件里能 grep 到 `dispatch:claude`）
 - [ ] 3.4 主 spec 的 Purpose 跟上：`openspec/specs/dispatch-executors/spec.md` 的 "codex, omp or agy" 改为包含 Claude Code 的表述（验证：`openspec validate --specs` 通过，Purpose 提到 Claude Code）
 
 ## 4. 端到端实测（隔离 herdr session，pane 内先去掉 `HERDR_SOCKET_PATH`）
