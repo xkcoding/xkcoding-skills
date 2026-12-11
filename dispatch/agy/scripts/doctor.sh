@@ -161,7 +161,12 @@ else
   if quiet omp --version && quiet jq --version; then
     omp_model=$(omp config get modelRoles --json 2>/dev/null | jq -r '.value.default // empty' 2>/dev/null)
     if [[ -n "$omp_model" ]]; then
-      omp_model_ready=$(bool quiet sh -c 'omp models --json 2>/dev/null | jq -e --arg m "$1" '"'"'any(.models[]; "\(.provider)/\(.id)" == $m)'"'"'' _ "$omp_model")
+      # omp 19 stores the role's thinking level after the model (zhipu-coding-plan/glm-5.4:medium)
+      omp_model_id="$omp_model"
+      case "${omp_model_id##*:}" in
+        off|minimal|low|medium|high|xhigh|max|auto) omp_model_id="${omp_model_id%:*}" ;;
+      esac
+      omp_model_ready=$(bool quiet sh -c 'omp models --json 2>/dev/null | jq -e --arg m "$1" '"'"'any(.models[]; "\(.provider)/\(.id)" == $m)'"'"'' _ "$omp_model_id")
     fi
   fi
   omp_herdr_integration=$(herdr_integration omp)
