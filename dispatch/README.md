@@ -40,7 +40,7 @@
 | omp（跑在 bun 上），默认模型有可用凭据，herdr 的 omp 集成已装（版本过期只提醒，不挡）；npm、ripgrep；macOS 或 Linux（Linux 另需 bubblewrap、socat）（`dispatch:omp`） | 执行者，及其沙箱（lane-guard 的 sandbox-runtime 依赖由 setup 征得同意后装进 skill 目录） |
 | agy（Antigravity CLI），已用 Google 账号登录，herdr 的 `antigravity-cli` 集成已装（版本过期只提醒，不挡）；macOS 或 Linux（`dispatch:agy`） | 执行者；lane 的边界靠 agy 自己的 terminal sandbox |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI | 进度与状态的唯一来源 |
-| OpenSpec 的 apply skill：装在家目录（openspec 2.x 的 `openspec init --scope global --tools …`），或装进目标仓库（`openspec init --tools …`）并把 `.agents/skills/` **提交** | lane 里的 agent 靠它跑 OpenSpec apply。lane 从 git 拉出，仓库里没提交的文件它看不到，家目录里的它能读到：codex 读 `~/.agents/skills`，omp 读 `~/.agents/skills` 与 `~/.claude/skills`，agy 读 `~/.gemini/config/skills`；仓库里提交了的优先 |
+| OpenSpec 的 apply skill：装在家目录（openspec 2.x 的 `openspec init --scope global --tools …`），或装进目标仓库（`openspec init --tools …`）并把 `.agents/skills/` **提交** | lane 里的 agent 靠它跑 OpenSpec apply。lane 从 git 拉出，仓库里没提交的文件它看不到，家目录里的它能读到：codex 读 `~/.agents/skills` 与 `$CODEX_HOME/skills`，omp 读 `~/.agents/skills` 与 `~/.claude/skills`，agy 读 `~/.gemini/config/skills`；仓库里提交了的优先 |
 | `git`、`jq`、`python3` | 脚本运行时 |
 | `gh` 或 `glab`，已登录（可选，视托管平台而定） | 只用于开评审请求。仓库在内部平台时两个都不需要，见下面「评审请求不绑定 GitHub」 |
 

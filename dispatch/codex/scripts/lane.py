@@ -651,7 +651,9 @@ def apply_skill_md(worktree):
     unreadable = [os.path.join(h, d) for h in homes for d in GUARD_DENY_READ]
     for d in (".agents", ".claude"):
         path = real(os.path.join(home, d, "skills", "openspec-apply-change", "SKILL.md"))
-        if os.path.isfile(path) and not any(path == u or path.startswith(u + os.sep) for u in unreadable):
+        # omp's read splits a target on ";" and ",", so such a path could not be read in one piece
+        if (os.path.isfile(path) and not any(path == u or path.startswith(u + os.sep) for u in unreadable)
+                and not any(ch in path for ch in ";,")):
             return path
     return None
 
@@ -1460,7 +1462,6 @@ def cmd_prompt(args):
         fail("the pane is not at an idle composer (state: {}); nothing was sent".format(state),
              change=c, pane_tail=pane_tail(text))
 
-    skill = skill_phrase(ex, c, lane["worktree"])
     waited = 0
     if args.goal or args.plain:
         primed = book_load(root).get("lanes", {}).get(c, {}).get("goal_sent_at")
@@ -1470,7 +1471,7 @@ def cmd_prompt(args):
         if already_primed(root, c, lane["worktree"], ex, session):
             fail("this lane already received its goal; a goal is sent once", change=c, session=session,
                  goal_sent_at=primed)
-        body = GOAL_TEXT.format(c=c, skill=skill)
+        body = GOAL_TEXT.format(c=c, skill=skill_phrase(ex, c, lane["worktree"]))
         message = ("/goal " + body) if args.goal else body
         waited = wait_gap(root, executor, "goal_epoch")
     elif args.resume:
@@ -1481,7 +1482,7 @@ def cmd_prompt(args):
     elif args.correct:
         message = CORRECT_TEXT.format(c=c, detail=args.correct.strip())
     else:
-        message = CONTINUE_TEXT.format(c=c, skill=skill)
+        message = CONTINUE_TEXT.format(c=c, skill=skill_phrase(ex, c, lane["worktree"]))
 
     rc, data = jrun(["herdr", "agent", "prompt", target, message])
     if args.goal or args.plain:

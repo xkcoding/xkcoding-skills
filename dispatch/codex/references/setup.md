@@ -41,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/scripts/bi
 | `logins.gh_authenticated: false` | 可选，仅 GitHub 仓库相关。请自己运行 `gh auth login`；不登录也能用，只是 lane 验证后只 push、不开 PR。GitLab 对应 `glab auth login --hostname <host>` |
 | `env.in_herdr_pane: false` | 派发需要 Claude Code 跑在 herdr pane 里：先运行 `herdr`，再在其中启动 `claude` |
 | `repo.has_openspec_dir: false` | 请自己运行 `openspec init --tools claude,codex`（交互式）。openspec 2.x 会问 skill 装哪：`--scope global` 装家目录、仓库里只多一个 `openspec/`；`--scope project` 装进仓库，之后要提交 `.agents/skills/` |
-| `repo.apply_skill.source: null` | 仓库里没有**已提交**的 apply skill，`~/.agents/skills/` 下也没有。两条路，请用户自己选、自己运行：装在家目录（`openspec init --scope global --tools codex`，openspec 2.x，所有仓库共用，仓库里不留文件）；或装进仓库（`openspec init --tools codex`）并把 `.agents/skills/` **提交**——lane 是从 git 拉出来的，没提交的文件 lane 里看不到 |
+| `repo.apply_skill.source: null` | 仓库里没有**已提交**的 apply skill，`~/.agents/skills/` 与 `$CODEX_HOME/skills`（默认 `~/.codex/skills`）下也没有。两条路，请用户自己选、自己运行：装在家目录（`openspec init --scope global --tools codex`，openspec 2.x，所有仓库共用，仓库里不留文件）；或装进仓库（`openspec init --tools codex`）并把 `.agents/skills/` **提交**——lane 是从 git 拉出来的，没提交的文件 lane 里看不到 |
 | `repo.apply_skill.source: "user"` | 不用做什么：lane 会用家目录里那份。仓库里也提交了的话（`source: "repo"`）用仓库那份，它可能比家目录的旧 |
 | `repo.is_main_checkout: false` | 派发要从主 checkout 发起，不是从某个 worktree |
 

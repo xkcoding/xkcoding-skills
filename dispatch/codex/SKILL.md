@@ -38,7 +38,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor codex
 
 只读，输出一份 JSON。它对每个工具**实际执行** version 命令——`PATH` 上存在但跑不起来的 shim 也算缺失。
 
-- `required_tools` 里有 `ok: false`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.apply_skill.source` 为 null（仓库里没有**已提交**的 apply skill，`~/.agents/skills/` 下也没有）、codex 未登录 → 停下，说清缺什么，请用户运行 `/dispatch:codex setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
+- `required_tools` 里有 `ok: false`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.apply_skill.source` 为 null（仓库里没有**已提交**的 apply skill，`~/.agents/skills/` 与 `$CODEX_HOME/skills`（默认 `~/.codex/skills`）下也没有）、codex 未登录 → 停下，说清缺什么，请用户运行 `/dispatch:codex setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
 - `repo.apply_skill.source` 为 `user`：lane 会用家目录里的那份（openspec 2.x 用 `--scope global` 安装就是这样），确认页里提一句；为 `repo` 时用仓库里提交的那份，即使家目录里有更新的版本。
 - `gh` / `glab` 缺失或未登录不算停：它们只管"开评审请求"，push 不需要它们。具体会怎样由 `plan` 返回的 `review` 决定，在确认页里提前说明。
 - 工具版本与 `verified_against` 不同，或 `env.herdr_server_version`（正在跑的 server，空串为读不到）与 herdr 命令行版本不同：各报告一行，继续。server 要不要重启由用户决定，重启会影响里面的 agent。

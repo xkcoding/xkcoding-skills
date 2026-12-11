@@ -222,10 +222,14 @@ fi
 # --- OpenSpec apply skill: committed in the repository (a lane checked out from git sees it), else the copy the
 # executor loads from the home directory (where `openspec init --scope global` puts it, openspec 2.x) ---
 
-# The SKILL.md in a skill directory with directory links resolved, or nothing
+# The SKILL.md in a skill directory, links resolved as lane.py's realpath does, or nothing
 skill_file() {
   [[ -f "$1/SKILL.md" ]] || return 1
-  (cd -P "$1" 2>/dev/null && printf '%s/SKILL.md' "$(pwd -P)")
+  if [[ -L "$1/SKILL.md" ]]; then
+    readlink -f "$1/SKILL.md" 2>/dev/null
+  else
+    (cd -P "$1" 2>/dev/null && printf '%s/SKILL.md' "$(pwd -P)")
+  fi
 }
 
 # Mirrors GUARD_DENY_READ in lane.py: an omp lane cannot read a skill that resolves under one of these
@@ -241,7 +245,8 @@ omp_readable() {
       [[ "$1" == "$h/$d" || "$1" == "$h/$d/"* ]] && return 1
     done
   done
-  return 0
+  # omp's read splits a target on ";" and ","
+  [[ "$1" != *[';,']* ]]
 }
 
 apply_source="null"
@@ -258,7 +263,7 @@ case "$executor" in
 esac
 if [[ "$apply_source" == "null" && -n "${HOME:-}" ]]; then
   case "$executor" in
-    codex) user_dirs=("$HOME/.agents/skills") ;;
+    codex) user_dirs=("$HOME/.agents/skills" "${CODEX_HOME:-$HOME/.codex}/skills") ;;
     agy) user_dirs=("$HOME/.gemini/config/skills") ;;
     omp) user_dirs=("$HOME/.agents/skills" "$HOME/.claude/skills") ;;
   esac
