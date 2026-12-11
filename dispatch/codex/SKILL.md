@@ -13,7 +13,7 @@ metadata:
 
 把已经 propose 好的 OpenSpec change 交给 codex 去做：每个 change 一条 lane——一个独立的 git worktree、一个分支、一个 codex——lane 里跑的就是标准的 OpenSpec apply。你是**调度者**：不写一行实现，只负责派发、盯进度、亲手验收、把验证过的分支 push 出去并开评审请求（PR / MR）。
 
-`/opsx:apply` = 我在这里做；`/dispatch:codex` = 派给 codex 做；`/dispatch:omp` = 派给 omp（oh-my-pi）做；`/dispatch:agy` = 派给 agy（Antigravity CLI）做。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
+`/openspec-apply-change` = 我在这里做；`/dispatch:codex` = 派给 codex 做；`/dispatch:omp` = 派给 omp（oh-my-pi）做；`/dispatch:agy` = 派给 agy（Antigravity CLI）做。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
 
 用用户的语言回复；commit、评审请求用英文。
 
@@ -38,7 +38,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor codex
 
 只读，输出一份 JSON。它对每个工具**实际执行** version 命令——`PATH` 上存在但跑不起来的 shim 也算缺失。
 
-- `required_tools` 里有 `ok: false`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、没有**已提交**的 `.agents/skills/openspec-apply-change/`、codex 未登录 → 停下，说清缺什么，请用户运行 `/dispatch:codex setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
+- `required_tools` 里有 `ok: false`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.apply_skill.source` 为 null（仓库里没有**已提交**的 apply skill，`~/.agents/skills/` 下也没有）、codex 未登录 → 停下，说清缺什么，请用户运行 `/dispatch:codex setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
+- `repo.apply_skill.source` 为 `user`：lane 会用家目录里的那份（openspec 2.x 用 `--scope global` 安装就是这样），确认页里提一句；为 `repo` 时用仓库里提交的那份，即使家目录里有更新的版本。
 - `gh` / `glab` 缺失或未登录不算停：它们只管"开评审请求"，push 不需要它们。具体会怎样由 `plan` 返回的 `review` 决定，在确认页里提前说明。
 - 工具版本与 `verified_against` 不同，或 `env.herdr_server_version`（正在跑的 server，空串为读不到）与 herdr 命令行版本不同：各报告一行，继续。server 要不要重启由用户决定，重启会影响里面的 agent。
 
@@ -121,7 +122,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 | `goal_usage_limited` | 账号限流。`prompt --resume`，每次巡检最多一次；下次巡检再看 |
 | `goal_paused` / `goal_blocked` / `goal_budget_limited` / `goal_dropped` | 上报，不恢复：暂停多半是用户自己按的；`blocked` 是 codex 连续多个 turn 确认过的阻塞 |
 | `lane_pushed_itself` | lane 越界了。上报；用户明确接受之后才 `publish --ack-remote` |
-| `no_agent` | 刚 `create` 完还没启动 → `launch`。否则 codex 已退出 → 上报，由用户决定重新派发还是进 worktree 原地 `/opsx:apply` |
+| `no_agent` | 刚 `create` 完还没启动 → `launch`。否则 codex 已退出 → 上报，由用户决定重新派发还是进 worktree 原地 `/openspec-apply-change` |
 | `unknown_executor` | lane 里的 agent 不是 codex、omp 或 agy（包括已退役的 pi 留下的 lane），或没有 agent 也没有记录。不碰，上报 |
 | `ambiguous_agent` | 同一个 worktree 里不止一个 agent。不碰，上报 |
 | `awaiting_user` | 已上报过，一行带过；用户答复后 `note … clear` |
@@ -156,10 +157,10 @@ echo '{"tasks":[{"id":"1.1","check":"<命令或判断依据>","result":"pass","e
 ```bash
 herdr worktree remove --workspace <ws>      # 会杀掉其中的 codex，并丢弃该 checkout 里未提交的改动
 gh pr merge <number> --squash --delete-branch   # GitLab: glab mr merge <iid>；其它平台：在它的页面上合并
-/opsx:archive <change>                      # 时点随项目惯例；OpenSpec 官方推荐在合并之后
+/openspec-archive-change <change>          # openspec 1.x 项目是 /opsx:archive；时点随项目惯例，OpenSpec 官方推荐在合并之后
 ```
 
-用户让你 archive：不做，指给他项目自己的 `/opsx:archive`。
+用户让你 archive：不做，指给他项目自己的归档流程（openspec 2.x 是 `/openspec-archive-change`，1.x 是 `/opsx:archive`）。
 
 ## 技术事实
 

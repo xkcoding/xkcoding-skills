@@ -6,14 +6,14 @@
 
 ## 2. 文档
 
-- [ ] 2.1 三个 `SKILL.md`：前置检查改看 `repo.apply_skill`；收尾的 `/opsx:archive` 改为 `/openspec-archive-change`（注明 1.x 形式）（design D4）（验证：`grep -n "opsx:archive" dispatch/*/SKILL.md` 只剩括注；`skill-craft/scripts/check.py` 对三个目录 flags 为空）
-- [ ] 2.2 三个 `setup.md`：openspec 安装改为独立二进制；缺 apply skill 时给全局与项目级两条路（验证：三份都能 grep 到 `--scope global`，不再出现 `npm install -g @fission-ai/openspec`）
-- [ ] 2.3 三份 `known-behaviors.md`：补 2.3.0 事实（JSON 兼容、安装位置、命令文件移除、store 不支持），把被推翻的 1.x 条目标为"1.x"（验证：新条目都带日期与版本）
-- [ ] 2.4 `dispatch/README.md`（若涉及）与 `CHANGELOG.md` 的 Unreleased（验证：README 与 SKILL 的说法一致）
+- [x] 2.1 三个 `SKILL.md`：前置检查改看 `repo.apply_skill`；收尾的 `/opsx:archive` 改为 `/openspec-archive-change`（注明 1.x 形式）（design D4）（验证：`grep -n "opsx:archive" dispatch/*/SKILL.md` 只剩括注；`skill-craft/scripts/check.py` 对三个目录 flags 为空）
+- [x] 2.2 三个 `setup.md`：openspec 安装改为独立二进制；缺 apply skill 时给全局与项目级两条路（验证：三份都能 grep 到 `--scope global`，不再出现 `npm install -g @fission-ai/openspec`）
+- [x] 2.3 三份 `known-behaviors.md`：补 2.3.0 事实（JSON 兼容、安装位置、命令文件移除、store 不支持），把被推翻的 1.x 条目标为"1.x"（验证：新条目都带日期与版本）
+- [x] 2.4 `dispatch/README.md`（若涉及）与 `CHANGELOG.md` 的 Unreleased（验证：README 与 SKILL 的说法一致）
 
 ## 3. 回归
 
-- [ ] 3.1 `openspec validate dispatch-openspec-2` 与 `dispatch/sync-engine.sh --check` 通过；`--strict` 下只允许出现"Requirement text is very long"警告（openspec 2.3 新增的规则，存量 11 个 spec 同样触发，拆分需求不在本次范围）
+- [x] 3.1 `openspec validate dispatch-openspec-2` 与 `dispatch/sync-engine.sh --check` 通过；`--strict` 下只允许出现"Requirement text is very long"警告（openspec 2.3 新增的规则，存量 11 个 spec 同样触发，拆分需求不在本次范围）
 
 ## 4. 端到端（隔离的 herdr session，仓库不提交任何 openspec skill，只有用户级）
 

@@ -54,10 +54,14 @@
 ## openspec
 
 - (2026-09-18, 1.13.1) `openspec instructions apply --change <c> --json` 返回 `state`（`blocked` / `ready` / `all_done`）、`progress{total,complete,remaining}`、`tasks[]`、`missingArtifacts`；在 lane worktree 里执行时只看得到该 lane 自己的 change。
-- (2026-09-18, 1.13.1) `openspec init --tools codex` 只往仓库写 `.agents/skills/openspec-*`，不碰 home 目录。
+- (2026-09-18, 1.13.1；2.x 另见下) `openspec init --tools codex` 只往仓库写 `.agents/skills/openspec-*`，不碰 home 目录。
 - (2026-09-18, 1.13.1) change 目录里 OpenSpec 不认识的文件（`verify.md`）是惰性的：`status` 不受影响，`validate --strict` 通过，`archive` 会把它一并归档。
 - (2026-09-18, 1.13.1) 官方 apply skill 写明 "Pause if: Task is unclear → ask for clarification"、"Error or blocker encountered → report and wait for guidance"——无人值守的 lane 会因此合理地停住，所以续跑之前要先看它是不是在提问。
 - (2026-11-30, openspec 1.12.0) 机器负载 40–60 时 `openspec instructions apply` 超过 90 秒没返回，一条已做完的 lane 因此读不到进度，下一轮恢复。`list` 对这种情况给 `progress_unreadable`。change 不存在时退出码 1，JSON 里是 `status[].message`，没有 `state`。
+- (2026-12-10, openspec 2.3.0 独立二进制) `instructions apply --json` 的 `state`、`progress`、`tasks[].done|description` 与 1.x 相同；`missingArtifacts` 为空时不输出该字段；新增 `root`（在 lane worktree 里执行时是 worktree 自己，`source: "nearest"`）。change 不存在仍是退出码 1、`status[].message`。`list --json` 新增 `root`。`validate --strict` 新增"需求文本超过 500 字符"警告，长需求的 spec 会因此不过。
+- (2026-12-10, openspec 2.3.0) skill 只有一个正本目录：`--scope project` 写仓库的 `.agents/skills/openspec-*`（外加 `.openspec-target` 标记），`.claude/skills/openspec-*` 是指向它的软链；`--scope global` 写 `~/.agents/skills/`，仓库里只有 `openspec/`，`~/.claude/skills/` 与 `~/.gemini/config/skills/` 下是软链。`/opsx:*` 命令文件（`.claude/commands/opsx/`、`.omp/commands/`、`.agents/workflows/`）在 2.0 退役，`openspec update` 会删掉旧的；归档在 2.x 是 `openspec-archive-change` skill。
+- (2026-12-10, openspec 2.3.0) 2.x 的 apply skill 多了两样：项目可配置 lifecycle 动作（apply 前后让 agent 执行），以及 store（change 放在另一个注册过的 OpenSpec 仓库里）。dispatch 不支持 store：change 不在主 checkout 的 `openspec/changes/` 下时 `plan` 报 `no such change in the main checkout`。
+- (2026-12-10, codex 0.173.0) 二进制里有用户级 skill 位置 `user-agent-skills` / `.agents/skills`，即 `~/.agents/skills`——`--scope global` 装的位置；lane 走这里的端到端结果见 2026-12-10 的条目（若无则未实测）。
 
 ## 没验证过的说法
 
@@ -68,4 +72,4 @@
 - 向已有 goal 的空闲 lane 再发 `/goal <objective>` 会弹出默认项为 Replace 的列表（来自 herdr-dispatch 的文档）。（`lane.py` 本来就不会重发，所以触发不到；万一见到，选"保留现有 goal"的那一项。）
 - `/goal resume` 即时生效且无弹层（同上来源）。（那次没遇到限流，被上报的那条是人工处理的，没走 resume。）
 - 长任务下的 context 占满、compaction、账号限流的实际表现。（最长的一条跑了 3 小时 17 分也没撞上。）
-- 把一条**未完成**的 lane 半路接手——进它的 worktree 直接 `/opsx:apply` 接着做。（那次 19 条都跑到了发布，没有半路接手的场景。分支和 `tasks.md` 都是普通 git 产物，这条路径在设计上成立，但没实际走过。）
+- 把一条**未完成**的 lane 半路接手——进它的 worktree 用 apply skill 接着做（openspec 2.x 是 `/openspec-apply-change`，1.x 是 `/opsx:apply`）。（那次 19 条都跑到了发布，没有半路接手的场景。分支和 `tasks.md` 都是普通 git 产物，这条路径在设计上成立，但没实际走过。）

@@ -13,7 +13,7 @@ metadata:
 
 把已经 propose 好的 OpenSpec change 交给 omp（oh-my-pi）去做：每个 change 一条 lane——一个独立的 git worktree、一个分支、一个 omp——lane 里跑的就是标准的 OpenSpec apply。你是**调度者**：不写一行实现，只负责派发、盯进度、亲手验收、把验证过的分支 push 出去并开评审请求（PR / MR）。
 
-`/opsx:apply` = 我在这里做；`/dispatch:codex` = 派给 codex；`/dispatch:omp` = 派给 omp；`/dispatch:agy` = 派给 agy。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
+`/openspec-apply-change` = 我在这里做；`/dispatch:codex` = 派给 codex；`/dispatch:omp` = 派给 omp；`/dispatch:agy` = 派给 agy。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
 
 omp 用的模型与凭据是 omp 自己配置的（`~/.omp/agent/`，默认模型是用户在 omp 里设的那个），这里不传、不改、不读凭据。
 
@@ -40,8 +40,9 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor omp
 
 只读，输出一份 JSON。它对每个工具**实际执行** version 命令——`PATH` 上存在但跑不起来的 shim 也算缺失。
 
-- `required_tools` 里有 `ok: false`（含 `sandbox_runtime`：skill 目录里的沙箱依赖没装）、`logins.omp_model` 为空或 `logins.omp_model_ready` 为 false、`env.herdr_omp_integration` 为 `missing`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.omp_apply_skill_tracked` 为 false（`.omp/skills/`、`.agents/skills/`、`.claude/skills/` 下都没有**已提交**的 `openspec-apply-change`）→ 停下，说清缺什么，请用户运行 `/dispatch:omp setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
+- `required_tools` 里有 `ok: false`（含 `sandbox_runtime`：skill 目录里的沙箱依赖没装）、`logins.omp_model` 为空或 `logins.omp_model_ready` 为 false、`env.herdr_omp_integration` 为 `missing`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.apply_skill.source` 为 null（仓库里没有**已提交**的 apply skill，`~/.agents/skills/`、`~/.claude/skills/`（解析软链后不在 lane 的禁读目录里） 下也没有） → 停下，说清缺什么，请用户运行 `/dispatch:omp setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
 - `env.sandbox_platform` 不是 macOS 或 Linux → 停下：这里没有 OS 沙箱，不派发。
+- `repo.apply_skill.source` 为 `user`：lane 会用家目录里的那份（openspec 2.x 用 `--scope global` 安装就是这样），确认页里提一句；为 `repo` 时用仓库里提交的那份，即使家目录里有更新的版本。
 - `gh` / `glab` 缺失或未登录不算停：它们只管"开评审请求"，push 不需要它们。具体会怎样由 `plan` 返回的 `review` 决定，在确认页里提前说明。
 - `env.herdr_omp_integration` 为 `outdated`（装了，但比 herdr 命令行期望的旧）或 `unknown`（没看懂 herdr 的回答）：报告一行，带上 `herdr integration install omp`，继续。
 - 工具版本与 `verified_against` 不同，或 `env.herdr_server_version`（正在跑的 server，空串为读不到）与 herdr 命令行版本不同：各报告一行，继续。server 要不要重启由用户决定，重启会影响里面的 agent。
@@ -58,7 +59,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor omp
 
 **边界靠机制，不靠模型自觉。** omp 自身没有 OS 沙箱。lane 的边界由三样东西给出：
 - **OS 沙箱**（随 skill 发布的 lane-guard 扩展）：shell 命令里可写的只有 lane worktree、主仓库 `.git` 里 commit 要写的部分（objects、refs、reflog、LFS 对象）和这条 lane 自己的管理目录、各包管理器的缓存、lane 自己的临时目录和 `/tmp`（仓库本身在 `/tmp` 下时不放）；凡是告诉 git 仓库与配置在哪的文件（`.git` 指针、`commondir`、`gitdir`、`config`、`config.worktree`、hooks、其他 worktree 的管理文件）都写不了；读不到 SSH / 云 / GnuPG / docker / kube / netrc / gh / glab / codex / omp 的凭据；可以在本机端口上监听与互连（测试起本地服务），连别的主机只放行公共包源与用户为 npm / pip / Go / Maven / Cargo 配置的源；沙箱起不来时 shell 一律拒绝，不会裸跑。
-- **守卫**：`write` / `edit` 越界即被拦并把原因交给模型——一次改多个文件、移动或改名时逐个检查，路径里的软链（包括指向还不存在的文件的）都先解析；`read` 读不到上面那些凭据目录，只能读普通路径：网址、omp 的内部 URI（含 `skill://`）一律拦，`a;b` 这类列表逐个检查——omp 的 `read` 本来能在沙箱外联网，也会把列表拆开读；`README.md:1-20` 这种行号选择照常可用。路径比较前按磁盘上的真实拼写解析，`.GIT` 与 `.git` 同等对待。goal 里直接写明 apply skill 的路径。
+- **守卫**：`write` / `edit` 越界即被拦并把原因交给模型——一次改多个文件、移动或改名时逐个检查，路径里的软链（包括指向还不存在的文件的）都先解析；`read` 读不到上面那些凭据目录，只能读普通路径：网址、omp 的内部 URI（含 `skill://`）一律拦，`a;b` 这类列表逐个检查——omp 的 `read` 本来能在沙箱外联网，也会把列表拆开读；`README.md:1-20` 这种行号选择照常可用。路径比较前按磁盘上的真实拼写解析，`.GIT` 与 `.git` 同等对待。goal 里直接写明 apply skill 的路径：lane 里有就写 lane 里的，没有就写家目录那份解析软链后的绝对路径（`~/.agents/skills` 或 `~/.claude/skills`；`~/.omp/agent` 在禁读名单里，那里的读不到）；哪里都没有时 `launch` / `prompt` 拒绝。
 - **工具白名单**：lane 里只有 read、bash、edit、write、goal。omp 其余的工具（eval、glob、task 子代理、web_search、交互式 PTY、LSP）都会绕过沙箱或守卫，所以不开。`xd://` 设备（含 MCP 工具）要经 `write` 调用，守卫拒绝任何 `协议://` 写入，所以也调用不到。
 
 启动参数里的 `--approval-mode yolo` 只是关掉 omp 自己"调用工具前问人"的环节——否则用户若把 omp 的默认审批改成会问，无人值守的 lane 会卡在每条 bash 上。它不放开上面任何一样；`--strict` 的问人由守卫发起。omp 进程本身在沙箱之外，它在启动时拉起的 MCP server 与加载的项目扩展也是——包括被派发仓库自带的 `.omp/mcp.json`、`.omp/extensions/`；确认页如实这么说。lane 自己改了这些项目配置时，`launch` 拒绝再启动它，直到用户审过（`--reviewed-config`）。lane 能连本机上开着的服务（本地数据库、模型服务）；它绑在 `0.0.0.0` 上的测试服务运行期间局域网可达（macOS 防火墙开着时会拦）。lane 能写共享的包缓存，这意味着它能在缓存里放进你之后在沙箱外构建时会执行的代码——派发的是你愿意让它碰你依赖缓存的 change。"lane 不 push"仍然靠 goal 里写明，加上发布前检查 origin 上是不是已经有了这条分支。
@@ -130,7 +131,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 | `goal_paused` / `goal_budget_limited` / `goal_dropped` | 上报，不恢复：暂停多半是用户自己按的；`dropped` 是 goal 被放弃 |
 | `goal_blocked` / `goal_usage_limited` | 只会出现在 codex lane：前者上报；后者 `prompt --resume`，每次巡检最多一次 |
 | `lane_pushed_itself` | lane 越界了。上报；用户明确接受之后才 `publish --ack-remote` |
-| `no_agent` | 刚 `create` 完还没启动 → `launch`。否则 omp 已退出 → 上报，由用户决定重新 `launch`（goal 已下达过，会改为续跑）还是进 worktree 原地 `/opsx:apply` |
+| `no_agent` | 刚 `create` 完还没启动 → `launch`。否则 omp 已退出 → 上报，由用户决定重新 `launch`（goal 已下达过，会改为续跑）还是进 worktree 原地 `/openspec-apply-change` |
 | `unknown_executor` | lane 里的 agent 不是 codex、omp 或 agy（包括已退役的 pi 留下的 lane），或没有 agent 也没有记录。不碰，上报 |
 | `ambiguous_agent` | 同一个 worktree 里不止一个 agent。不碰，上报 |
 | `awaiting_user` | 已上报过，一行带过；用户答复后 `note … clear` |
@@ -165,10 +166,10 @@ echo '{"tasks":[{"id":"1.1","check":"<命令或判断依据>","result":"pass","e
 ```bash
 herdr worktree remove --workspace <ws>      # 会杀掉其中的 omp，并丢弃该 checkout 里未提交的改动
 gh pr merge <number> --squash --delete-branch   # GitLab: glab mr merge <iid>；其它平台：在它的页面上合并
-/opsx:archive <change>                      # 时点随项目惯例；OpenSpec 官方推荐在合并之后
+/openspec-archive-change <change>          # openspec 1.x 项目是 /opsx:archive；时点随项目惯例，OpenSpec 官方推荐在合并之后
 ```
 
-lane 的策略文件与临时目录留在 `~/.claude/dispatch/<repo-id>/` 下（`<change>-policy.json`、`<change>-tmp/`），可以随时删除。用户让你 archive：不做，指给他项目自己的 `/opsx:archive`。
+lane 的策略文件与临时目录留在 `~/.claude/dispatch/<repo-id>/` 下（`<change>-policy.json`、`<change>-tmp/`），可以随时删除。用户让你 archive：不做，指给他项目自己的归档流程（openspec 2.x 是 `/openspec-archive-change`，1.x 是 `/opsx:archive`）。
 
 ## 技术事实
 

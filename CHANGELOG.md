@@ -74,6 +74,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **dispatch**：适配 openspec 2.x（2.3.0 实测）
+  - apply skill 可以只装在家目录（`openspec init --scope global`）：`doctor` 新增 `repo.apply_skill`（`source` 为 `repo` / `user` / null，附路径），仓库里没提交、家目录里也没有才停下；旧的 `*_apply_skill_tracked` 保持原义
+  - omp lane 在仓库里没有 apply skill 时，goal 写家目录那份解析后的绝对路径；哪里都读不到时 `launch` / `prompt` 拒绝，不再给出不存在的 `.omp/skills/...`
+  - 收尾命令的 `/opsx:archive` 改为 2.x 的 `/openspec-archive-change`（注明 1.x 形式）；setup 里 openspec 的安装改为独立二进制，缺 skill 时给全局与项目级两条路
+
 - **dispatch:codex** 0.3.0：执行者从 pi 换成 omp，`doctor.sh` 接受 `--executor codex|omp`；codex 的启动参数与 prompt 文本逐字节不变
 - **dispatch:codex** 0.2.0：引擎改为执行者无关（`lane.py` 的 `EXECUTORS` 表）；`plan` / `create` / `launch` 需要 `--executor`，`doctor.sh` 接受 `--executor codex|pi`；执行者成为每条 lane 的属性（herdr 报告的 agent 类型 → 本机记录 → unknown），`status` 覆盖 codex 与 pi 的全部 lane，`list --table` 增加执行者列，新增 `unknown_executor` 判定；codex 的启动参数与 prompt 文本逐字节不变
 - **skill-craft**：`check.py` 不再遍历 `node_modules` 与 `__pycache__`

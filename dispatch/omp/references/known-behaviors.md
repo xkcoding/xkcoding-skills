@@ -65,8 +65,12 @@
 
 ## openspec
 
-- (2026-11-02, openspec 1.12.0) `openspec init --tools oh-my-pi` 写 `.omp/skills/openspec-*` 与 `.omp/commands/opsx-*.md`，不碰 home 目录。
+- (2026-11-02, openspec 1.12.0；2.x 不再如此，见下) `openspec init --tools oh-my-pi` 写 `.omp/skills/openspec-*` 与 `.omp/commands/opsx-*.md`，不碰 home 目录。
 - (2026-11-30, openspec 1.12.0) 机器负载 40–60 时 `openspec instructions apply` 超过 90 秒没返回，一条已做完的 lane 因此读不到进度，下一轮恢复。`list` 对这种情况给 `progress_unreadable`。change 不存在时退出码 1，JSON 里是 `status[].message`，没有 `state`。
+- (2026-12-10, openspec 2.3.0 独立二进制) `instructions apply --json` 的 `state`、`progress`、`tasks[].done|description` 与 1.x 相同；`missingArtifacts` 为空时不输出该字段；新增 `root`（在 lane worktree 里执行时是 worktree 自己，`source: "nearest"`）。change 不存在仍是退出码 1、`status[].message`。`list --json` 新增 `root`。`validate --strict` 新增"需求文本超过 500 字符"警告，长需求的 spec 会因此不过。
+- (2026-12-10, openspec 2.3.0) skill 只有一个正本目录：`--scope project` 写仓库的 `.agents/skills/openspec-*`（外加 `.openspec-target` 标记），`.claude/skills/openspec-*` 是指向它的软链；`--scope global` 写 `~/.agents/skills/`，仓库里只有 `openspec/`，`~/.claude/skills/` 与 `~/.gemini/config/skills/` 下是软链。`/opsx:*` 命令文件（`.claude/commands/opsx/`、`.omp/commands/`、`.agents/workflows/`）在 2.0 退役，`openspec update` 会删掉旧的；归档在 2.x 是 `openspec-archive-change` skill。
+- (2026-12-10, openspec 2.3.0) 2.x 的 apply skill 多了两样：项目可配置 lifecycle 动作（apply 前后让 agent 执行），以及 store（change 放在另一个注册过的 OpenSpec 仓库里）。dispatch 不支持 store：change 不在主 checkout 的 `openspec/changes/` 下时 `plan` 报 `no such change in the main checkout`。
+- (2026-12-10, openspec 2.3.0) `--tools oh-my-pi` 不建 omp 自己的目录，只提示 "Skills are in the universal skills folder"。omp 19.4.11 的二进制里写着 "Load skills from .agent/skills and .agents/skills (project walk-up + user home)"。lane-guard 的禁读名单含 `~/.omp/agent`，装在 `~/.omp/agent/skills` 的 skill lane 读不到，所以 goal 只会指向 `~/.agents/skills` 或 `~/.claude/skills`（解析软链后）的那份。
 
 ## 没验证过的说法
 
