@@ -3,16 +3,16 @@
 把 OpenSpec change 交给外部 coding agent，在隔离的 git worktree 里执行。目前有三个执行者：codex（`/dispatch:codex`）、omp，即 oh-my-pi（`/dispatch:omp`），以及 agy，即 Google Antigravity CLI（`/dispatch:agy`）。
 
 ```
-/opsx:propose  →  你 review 计划  →  /dispatch:codex|omp|agy <change> [<change> …]
-                                          每个 change 一条 lane：worktree + 分支 + codex、omp 或 agy
-                                          lane 里跑的是标准的 OpenSpec apply
-                                          ↓
+/openspec-propose  →  你 review 计划  →  /dispatch:codex|omp|agy <change> [<change> …]
+                                              每个 change 一条 lane：worktree + 分支 + codex、omp 或 agy
+                                              lane 里跑的是标准的 OpenSpec apply
+                                              ↓
                           Claude 巡检 → 亲手重跑验收 → verify.md → push → draft 评审请求（PR / MR）
-                                          ↓
-                          你 review  →  你 merge  →  你 /opsx:archive
+                                              ↓
+                          你 review  →  你 merge  →  你 /openspec-archive-change
 ```
 
-`/opsx:apply` = Claude 在这里做；`/dispatch:codex` = 派给 codex 做；`/dispatch:omp` = 派给 omp 做（模型用 omp 自己的配置，可以是 GLM 等第三方模型）；`/dispatch:agy` = 派给 agy 做（模型是你 Google 账号下 agy 里选的 Gemini，额度与另外两个各自独立）。同一个仓库里每个 change 各选各的。
+`/openspec-apply-change` = Claude 在这里做；`/dispatch:codex` = 派给 codex 做；`/dispatch:omp` = 派给 omp 做（模型用 omp 自己的配置，可以是 GLM 等第三方模型）；`/dispatch:agy` = 派给 agy 做（模型是你 Google 账号下 agy 里选的 Gemini，额度与另外两个各自独立）。同一个仓库里每个 change 各选各的。
 
 ## 三个入口，一份引擎
 
@@ -40,7 +40,7 @@
 | omp（跑在 bun 上），默认模型有可用凭据，herdr 的 omp 集成已装（版本过期只提醒，不挡）；npm、ripgrep；macOS 或 Linux（Linux 另需 bubblewrap、socat）（`dispatch:omp`） | 执行者，及其沙箱（lane-guard 的 sandbox-runtime 依赖由 setup 征得同意后装进 skill 目录） |
 | agy（Antigravity CLI），已用 Google 账号登录，herdr 的 `antigravity-cli` 集成已装（版本过期只提醒，不挡）；macOS 或 Linux（`dispatch:agy`） | 执行者；lane 的边界靠 agy 自己的 terminal sandbox |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI | 进度与状态的唯一来源 |
-| 目标仓库已执行 `openspec init --tools codex`（或 `--tools oh-my-pi`、`--tools antigravity`），且 `.agents/skills/`（或 `.omp/skills/`）**已提交** | lane 里的 agent 靠它跑 OpenSpec apply；lane 从 git 拉出，没提交的文件它看不到。omp 认 `.omp`、`.agents`、`.claude` 三处；codex 与 agy 都认 `.agents` |
+| OpenSpec 的 apply skill：装在家目录（openspec 2.x 的 `openspec init --scope global --tools …`），或装进目标仓库（`openspec init --tools …`）并把 `.agents/skills/` **提交** | lane 里的 agent 靠它跑 OpenSpec apply。lane 从 git 拉出，仓库里没提交的文件它看不到，家目录里的它能读到：codex 读 `~/.agents/skills` 与 `$CODEX_HOME/skills`，omp 读 `~/.agents/skills` 与 `~/.claude/skills`，agy 读 `~/.gemini/config/skills`；仓库里提交了的优先 |
 | `git`、`jq`、`python3` | 脚本运行时 |
 | `gh` 或 `glab`，已登录（可选，视托管平台而定） | 只用于开评审请求。仓库在内部平台时两个都不需要，见下面「评审请求不绑定 GitHub」 |
 
@@ -154,7 +154,7 @@ lane.py forge --forget                                 # 忘掉
 - 所有 codex lane 共用一个 codex 账号，所有 omp lane 共用 omp 里同一份模型凭据，所有 agy lane 共用一个 Google 账号的 5 小时与每周额度，限流窗口各自共享。
 - agy lane 的 git 在 agy 的沙箱之外执行，只受审查 agent 约束（见上面的姿态说明）；agy 没有可读的 goal 状态，巡检只看 `tasks.md`、工作树、herdr 状态与 pane；agy 的界面摘要不可信（被拒的写入也显示 `Edited 1 file`），验收只看文件系统。agy 只在 macOS 上实测过，Linux 上沙箱是否会静默降级未知。
 - omp lane 只支持 macOS 与 Linux（没有 OS 沙箱的平台不派发）；沙箱行为目前只在 macOS 上实测过。omp lane 能写你共享的包缓存（包括 Maven 本地仓库、Go 模块缓存、`~/.cargo` 的 registry / git、`~/.cache`）——为了让 lane 装得了依赖，这是有意的取舍。它的代价不只是缓存可能被写坏：lane 可以在缓存里放进代码，等你之后在沙箱外运行 `mvn`、`cargo` 或 pre-commit 时被执行。实测能装（当时测于 pi，同一个 lane-guard）：pip、uv、npm、pnpm、bun、Go、Maven 3.8、Cargo；Gradle、yarn 未测。
-- pi 执行者已退役。旧版派发的 pi lane 显示为 `unknown_executor`，巡检不向它发送任何输入：进到 `<repo>.lanes/<change>/` 原地 `/opsx:apply` 收尾，或移除 worktree 后用 `/dispatch:omp` 重新派发。
+- pi 执行者已退役。旧版派发的 pi lane 显示为 `unknown_executor`，巡检不向它发送任何输入：进到 `<repo>.lanes/<change>/` 原地 `/openspec-apply-change` 收尾，或移除 worktree 后用 `/dispatch:omp` 重新派发。
 - herdr、codex、omp、agy 的行为会随版本变（omp、agy 迭代尤其快）。各 skill 的 `references/known-behaviors.md` 里每条都标了日期与版本；版本不一致时只提醒一行，不阻塞。
 - 只支持作为插件安装；定时巡检活在当前 Claude 会话里，会话结束后用 `status` 恢复。
 
@@ -162,7 +162,7 @@ lane.py forge --forget                                 # 忘掉
 
 - 目标仓库里**没有任何属于本插件的文件**：没有 schema，没改 `openspec/config.yaml`，没有 hook。卸载插件就是全部手续。
 - 留下的只有普通的 git 产物：`change/*` 分支、commit、评审请求。
-- 正在跑的 lane 也能半路退出：进到 `<repo>.lanes/<change>/`，原地 `/opsx:apply` 接着做——进度就在那份 `tasks.md` 里。
+- 正在跑的 lane 也能半路退出：进到 `<repo>.lanes/<change>/`，原地 `/openspec-apply-change` 接着做——进度就在那份 `tasks.md` 里。
 
 ## 目录
 

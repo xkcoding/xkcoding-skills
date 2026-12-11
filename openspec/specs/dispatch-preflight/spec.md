@@ -89,16 +89,24 @@ The setup sub-command SHALL NOT log in to any service, handle any credential, ch
 - **THEN** the setup sub-command SHALL explain that dispatching requires Claude Code to be started inside a herdr pane, and SHALL NOT start herdr
 
 #### Scenario: Repository lacks the Codex OpenSpec skills
-- **WHEN** the executor is codex and the target repository has no committed `.agents/skills/openspec-apply-change/SKILL.md`
-- **THEN** the setup sub-command SHALL tell the user to run `openspec init --tools codex` and commit the result, and SHALL NOT run it
+- **WHEN** the executor is codex, the target repository has no committed `.agents/skills/openspec-apply-change/SKILL.md`, and `~/.agents/skills/openspec-apply-change/SKILL.md` does not exist
+- **THEN** the setup sub-command SHALL tell the user either to install the OpenSpec skills for the user (`openspec init --scope global --tools codex`) or to install them into the repository (`openspec init --tools codex`) and commit `.agents/skills/`, and SHALL run neither
 
 #### Scenario: Repository lacks an OpenSpec skill omp can find
-- **WHEN** the executor is omp and the target repository has no committed `openspec-apply-change/SKILL.md` under `.omp/skills/`, `.agents/skills/` or `.claude/skills/`
-- **THEN** the setup sub-command SHALL tell the user to run `openspec init --tools oh-my-pi` and commit the result, and SHALL NOT run it
+- **WHEN** the executor is omp, the target repository has no committed `openspec-apply-change/SKILL.md` under `.omp/skills/`, `.agents/skills/` or `.claude/skills/`, and neither `~/.agents/skills/openspec-apply-change/SKILL.md` nor `~/.claude/skills/openspec-apply-change/SKILL.md` resolves to a file outside the directories an omp lane may not read
+- **THEN** the setup sub-command SHALL tell the user either to install the OpenSpec skills for the user (`openspec init --scope global --tools oh-my-pi`) or to install them into the repository (`openspec init --tools oh-my-pi`) and commit `.agents/skills/`, and SHALL run neither
 
 #### Scenario: Repository lacks an OpenSpec skill agy can find
-- **WHEN** the executor is agy and the target repository has no committed `.agents/skills/openspec-apply-change/SKILL.md`
-- **THEN** the setup sub-command SHALL tell the user to run `openspec init --tools antigravity` and commit the result, and SHALL NOT run it
+- **WHEN** the executor is agy, the target repository has no committed `.agents/skills/openspec-apply-change/SKILL.md`, and `~/.gemini/config/skills/openspec-apply-change/SKILL.md` does not exist
+- **THEN** the setup sub-command SHALL tell the user either to install the OpenSpec skills for the user (`openspec init --scope global --tools antigravity`) or to install them into the repository (`openspec init --tools antigravity`) and commit `.agents/skills/`, and SHALL run neither
+
+#### Scenario: Only a user-level apply skill is installed
+- **WHEN** the target repository has no committed apply skill but the selected executor's user-level copy exists
+- **THEN** the setup sub-command and the dispatch-time gate SHALL treat the apply skill as present, and SHALL report that lanes will use the user-level copy
+
+#### Scenario: Apply skill present but not committed
+- **WHEN** the apply skill exists in the repository's working tree but is not committed, and no user-level copy exists
+- **THEN** the apply skill SHALL be reported as missing, because a lane checked out from git cannot see it
 
 ### Requirement: Each executor's dependencies are detected by running them
 The setup sub-command and the dispatch-time gate SHALL determine whether each tool the selected executor needs is available by executing that tool's version command. For every executor these are `openspec`, `herdr`, `git`, `gh` and `glab`; codex additionally needs `codex`; omp additionally needs `omp`, `rg`, `npm`, and the sandbox dependency installed in the skill directory; agy additionally needs `agy`. Resolving a path to an executable SHALL NOT count as evidence that the tool works. Tools only another executor needs SHALL NOT be reported as missing.

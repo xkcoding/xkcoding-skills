@@ -13,7 +13,7 @@ metadata:
 
 把已经 propose 好的 OpenSpec change 交给 agy（Google Antigravity CLI）去做：每个 change 一条 lane——一个独立的 git worktree、一个分支、一个 agy——lane 里跑的就是标准的 OpenSpec apply。你是**调度者**：不写一行实现，只负责派发、盯进度、亲手验收、把验证过的分支 push 出去并开评审请求（PR / MR）。
 
-`/opsx:apply` = 我在这里做；`/dispatch:codex` = 派给 codex；`/dispatch:omp` = 派给 omp；`/dispatch:agy` = 派给 agy。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
+`/openspec-apply-change` = 我在这里做；`/dispatch:codex` = 派给 codex；`/dispatch:omp` = 派给 omp；`/dispatch:agy` = 派给 agy。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
 
 agy 用的模型与账号是 agy 自己配置的（用户登录的 Google 账号、`/model` 里选的模型），这里不传、不改、不读凭据。
 
@@ -40,8 +40,9 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh" --executor agy
 
 只读，输出一份 JSON。它对每个工具**实际执行** version 命令——`PATH` 上存在但跑不起来的 shim 也算缺失。agy 的登录与模型在一个临时空目录里用不起 turn 的 `-p /usage`、`-p /model` 读取，不会加载目标仓库的配置。
 
-- `required_tools` 里有 `ok: false`、`logins.agy_signed_in` 为 false、`env.herdr_antigravity_integration` 为 `missing`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.agy_apply_skill_tracked` 为 false（没有**已提交**的 `.agents/skills/openspec-apply-change/SKILL.md`）→ 停下，说清缺什么，请用户运行 `/dispatch:agy setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
+- `required_tools` 里有 `ok: false`、`logins.agy_signed_in` 为 false、`env.herdr_antigravity_integration` 为 `missing`、不在 herdr pane 里、不在 git 主 checkout、仓库没有 `openspec/`、`repo.apply_skill.source` 为 null（仓库里没有**已提交**的 apply skill，`~/.gemini/config/skills/` 下也没有） → 停下，说清缺什么，请用户运行 `/dispatch:agy setup`。**派发和巡检路径上不安装、不登录、不初始化任何东西。**
 - `env.sandbox_platform_supported` 为 false（不是 macOS 或 Linux）→ 停下：agy lane 靠 agy 自己的 terminal sandbox，这里没有。
+- `repo.apply_skill.source` 为 `user`：lane 会用家目录里的那份（openspec 2.x 用 `--scope global` 安装就是这样），确认页里提一句；为 `repo` 时用仓库里提交的那份，即使家目录里有更新的版本。
 - `gh` / `glab` 缺失或未登录不算停：它们只管"开评审请求"，push 不需要它们。具体会怎样由 `plan` 返回的 `review` 决定，在确认页里提前说明。
 - `env.herdr_antigravity_integration` 为 `outdated`（装了，但比 herdr 命令行期望的旧）或 `unknown`（没看懂 herdr 的回答）：报告一行，带上 `herdr integration install antigravity-cli`，继续。
 - 工具版本与 `verified_against` 不同，或 `env.herdr_server_version`（正在跑的 server，空串为读不到）与 herdr 命令行版本不同：各报告一行，继续。server 要不要重启由用户决定，重启会影响里面的 agent。
@@ -131,7 +132,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 | `goal_paused` / `goal_budget_limited` / `goal_dropped` | 只会出现在 omp 或 codex 的 lane：上报，不恢复 |
 | `goal_blocked` / `goal_usage_limited` | 只会出现在 codex lane：前者上报；后者按 `/dispatch:codex` 的规则 `prompt --resume`，每次巡检最多一次 |
 | `lane_pushed_itself` | lane 越界了。上报；用户明确接受之后才 `publish --ack-remote` |
-| `no_agent` | 刚 `create` 完还没启动 → `launch`。否则 agy 已退出 → 上报，由用户决定重新 `launch`（goal 已下达过，之后用 `--continue` 续跑）还是进 worktree 原地 `/opsx:apply` |
+| `no_agent` | 刚 `create` 完还没启动 → `launch`。否则 agy 已退出 → 上报，由用户决定重新 `launch`（goal 已下达过，之后用 `--continue` 续跑）还是进 worktree 原地 `/openspec-apply-change` |
 | `unknown_executor` | lane 里的 agent 不是 codex、omp 或 agy（包括已退役的 pi 留下的 lane），或没有 agent 也没有记录。不碰，上报 |
 | `ambiguous_agent` | 同一个 worktree 里不止一个 agent。不碰，上报 |
 | `awaiting_user` | 已上报过，一行带过；用户答复后 `note … clear` |
@@ -166,14 +167,14 @@ echo '{"tasks":[{"id":"1.1","check":"<命令或判断依据>","result":"pass","e
 ```bash
 herdr worktree remove --workspace <ws>      # 会杀掉其中的 agy，并丢弃该 checkout 里未提交的改动
 gh pr merge <number> --squash --delete-branch   # GitLab: glab mr merge <iid>；其它平台：在它的页面上合并
-/opsx:archive <change>                      # 时点随项目惯例；OpenSpec 官方推荐在合并之后
+/openspec-archive-change <change>          # openspec 1.x 项目是 /opsx:archive；时点随项目惯例，OpenSpec 官方推荐在合并之后
 ```
 
-lane 的会话级 settings 留在 `~/.claude/dispatch/<repo-id>/<change>-agy-settings.json`，可以随时删除；agy 自己的会话记录在 `~/.gemini/antigravity-cli/`，归 agy 管。用户让你 archive：不做，指给他项目自己的 `/opsx:archive`。
+lane 的会话级 settings 留在 `~/.claude/dispatch/<repo-id>/<change>-agy-settings.json`，可以随时删除；agy 自己的会话记录在 `~/.gemini/antigravity-cli/`，归 agy 管。用户让你 archive：不做，指给他项目自己的归档流程（openspec 2.x 是 `/openspec-archive-change`，1.x 是 `/opsx:archive`）。
 
 ## 技术事实
 
-下面是 2026-11-27 在 herdr 0.9.0（antigravity-cli 集成 v3）、agy 1.5.18、openspec 1.12.0、Gemini 4 Neon (High)、macOS 上实测到的；2026-11-30 在 herdr 0.9.5、agy 1.5.20（集成 v4）、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
+下面是 2026-11-27 在 herdr 0.9.0（antigravity-cli 集成 v3）、agy 1.5.18、openspec 1.12.0、Gemini 4 Neon (High)、macOS 上实测到的；2026-11-30 在 herdr 0.9.5、agy 1.5.20（集成 v4）、openspec 1.12.0 上又跑通过 1 task 的 change（到 `claims_done`）。2026-12-10 在 agy 1.5.28、openspec 2.3.0（仓库里不提交 skill，只有家目录 `~/.gemini/config/skills`）上再跑通一次。当作提示而不是保证：行为不符时以眼前的 pane 为准，并更新 `references/known-behaviors.md`。
 
 - `--settings` 只对本次会话生效、不落盘；`permissions` 写错结构（比如 `{"write_file(/x)":"deny"}`）不报错、被静默忽略——这就是 `launch` 先回读再启动的原因。
 - 会话级 `trustedWorkspaces` 让 agy 直接进入输入框，没有 trust 弹层，也不写用户配置。

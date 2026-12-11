@@ -18,7 +18,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh"
 
 | 工具 | 有 Homebrew | 没有 Homebrew |
 |---|---|---|
-| openspec | `npm install -g @fission-ai/openspec@latest` | 同左 |
+| openspec | 独立二进制（不依赖 Node，装到 `~/.local/bin`），命令见表下 | 同左 |
 | herdr | `brew install herdr` | 指向 https://herdr.dev |
 | codex | `brew install --cask codex` | `npm install -g @openai/codex` |
 | gh（仓库在 GitHub 时才需要） | `brew install gh` | 指向 https://cli.github.com |
@@ -27,6 +27,12 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh"
 | python3 | `brew install python` | 请用户用系统包管理器安装 |
 | git | 不代装 | 不代装 |
 
+openspec 的安装命令（OpenSpec 官方安装脚本，2026-12 时的推荐方式；已经用 npm / Homebrew 装过的，`openspec install` 会换成独立二进制）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/scripts/binary/install.sh | sh
+```
+
 ## 只引导、不代办
 
 | 体检字段 | 告诉用户 |
@@ -34,8 +40,9 @@ bash "${CLAUDE_SKILL_DIR}/scripts/doctor.sh"
 | `logins.codex_logged_in: false` | 请自己运行 `codex login`（在提示符输入 `! codex login` 可让输出留在本会话） |
 | `logins.gh_authenticated: false` | 可选，仅 GitHub 仓库相关。请自己运行 `gh auth login`；不登录也能用，只是 lane 验证后只 push、不开 PR。GitLab 对应 `glab auth login --hostname <host>` |
 | `env.in_herdr_pane: false` | 派发需要 Claude Code 跑在 herdr pane 里：先运行 `herdr`，再在其中启动 `claude` |
-| `repo.has_openspec_dir: false` | 请自己运行 `openspec init --tools claude,codex`（它是交互式的） |
-| `repo.codex_apply_skill_tracked: false` | 请自己运行 `openspec init --tools codex`（或 `openspec update`），并把 `.agents/skills/` **提交**——lane 是从 git 拉出来的，没提交的文件 lane 里看不到 |
+| `repo.has_openspec_dir: false` | 请自己运行 `openspec init --tools claude,codex`（交互式）。openspec 2.x 会问 skill 装哪：`--scope global` 装家目录、仓库里只多一个 `openspec/`；`--scope project` 装进仓库，之后要提交 `.agents/skills/` |
+| `repo.apply_skill.source: null` | 仓库里没有**已提交**的 apply skill，`~/.agents/skills/` 与 `$CODEX_HOME/skills`（默认 `~/.codex/skills`）下也没有。两条路，请用户自己选、自己运行：装在家目录（`openspec init --scope global --tools codex`，openspec 2.x，所有仓库共用，仓库里不留文件）；或装进仓库（`openspec init --tools codex`）并把 `.agents/skills/` **提交**——lane 是从 git 拉出来的，没提交的文件 lane 里看不到 |
+| `repo.apply_skill.source: "user"` | 不用做什么：lane 会用家目录里那份。仓库里也提交了的话（`source: "repo"`）用仓库那份，它可能比家目录的旧 |
 | `repo.is_main_checkout: false` | 派发要从主 checkout 发起，不是从某个 worktree |
 
 不登录、不经手凭证、不启动 herdr、不替用户初始化或提交。
@@ -65,12 +72,12 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" forge --forget
 **日常流程**
 
 ```
-/opsx:propose <想做的事>              照常规划；想并行就拆成几个互不相干的 change
+/openspec-propose <想做的事>          照常规划；想并行就拆成几个互不相干的 change
         ↓  你 review 计划
 /dispatch:codex <change> [<change> …]
         ↓  确认一次 → 每个 change 一条 lane
         ↓  每 5 分钟自动巡检；lane 做完后我亲手重跑验收、写 verify.md、push、开 draft 评审请求（PR / MR）
-你 review → 你 merge → 你 /opsx:archive
+你 review → 你 merge → 你 /openspec-archive-change
 ```
 
 **会话结束之后**：定时巡检活在当前会话里，会话结束它就没了；lane 里的 codex 会继续干活，只是没人盯。回来后在同一个仓库、herdr pane 内执行 `/dispatch:codex status`，监督即恢复——状态全部现查，不依赖上一个会话。
@@ -79,5 +86,5 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" forge --forget
 
 - 这个 skill **没有往你的仓库里装任何东西**：没有 schema，没改 `openspec/config.yaml`，没有 git hook。卸载插件就是全部的退出手续。
 - 留下的只有普通的 git 产物：`change/*` 分支、它们的 commit（每个 change 目录下多一份 `verify.md`，对 OpenSpec 是惰性文件）和评审请求。
-- 正在跑的 lane 也能半路退出：分支是普通分支，进度就在 `tasks.md` 里。进到那个 worktree，原地 `/opsx:apply` 接着做。
+- 正在跑的 lane 也能半路退出：分支是普通分支，进度就在 `tasks.md` 里。进到那个 worktree，原地 `/openspec-apply-change` 接着做。
 - 本机上属于本 skill 的只有 `~/.claude/dispatch/`，随时可删，不丢任何进度。

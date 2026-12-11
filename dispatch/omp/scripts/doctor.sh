@@ -13,11 +13,11 @@
 set -uo pipefail
 
 # Versions the driver documentation was verified against (see verified-facts.md)
-VERIFIED_OPENSPEC="1.12.0"
+VERIFIED_OPENSPEC="2.3.0"
 VERIFIED_HERDR="0.9.5"
-VERIFIED_CODEX="0.172.0"
-VERIFIED_OMP="18.16.0"
-VERIFIED_AGY="1.5.20"
+VERIFIED_CODEX="0.173.0"
+VERIFIED_OMP="19.4.11"
+VERIFIED_AGY="1.5.28"
 SANDBOX_RUNTIME="0.0.26"   # pinned in lane-guard/package.json
 
 executor="codex"
@@ -161,7 +161,12 @@ else
   if quiet omp --version && quiet jq --version; then
     omp_model=$(omp config get modelRoles --json 2>/dev/null | jq -r '.value.default // empty' 2>/dev/null)
     if [[ -n "$omp_model" ]]; then
-      omp_model_ready=$(bool quiet sh -c 'omp models --json 2>/dev/null | jq -e --arg m "$1" '"'"'any(.models[]; "\(.provider)/\(.id)" == $m)'"'"'' _ "$omp_model")
+      # omp 19 stores the role's thinking level after the model (zhipu-coding-plan/glm-5.4:medium)
+      omp_model_id="$omp_model"
+      case "${omp_model_id##*:}" in
+        off|minimal|low|medium|high|xhigh|max|auto) omp_model_id="${omp_model_id%:*}" ;;
+      esac
+      omp_model_ready=$(bool quiet sh -c 'omp models --json 2>/dev/null | jq -e --arg m "$1" '"'"'any(.models[]; "\(.provider)/\(.id)" == $m)'"'"'' _ "$omp_model_id")
     fi
   fi
   omp_herdr_integration=$(herdr_integration omp)
@@ -187,6 +192,7 @@ has_origin="false"
 has_openspec_dir="false"
 codex_skill_tracked="false"
 omp_skill_tracked="false"
+omp_skill_repo_path=""
 
 if repo_root=$(git rev-parse --show-toplevel 2>/dev/null) && [[ -n "$repo_root" ]]; then
   is_git_repo="true"
@@ -206,10 +212,73 @@ if repo_root=$(git rev-parse --show-toplevel 2>/dev/null) && [[ -n "$repo_root" 
   for d in .omp .agents .claude; do
     if quiet git -C "$repo_root" ls-files --error-unmatch "$d/skills/openspec-apply-change/SKILL.md"; then
       omp_skill_tracked="true"
+      [[ -z "$omp_skill_repo_path" ]] && omp_skill_repo_path="$d/skills/openspec-apply-change/SKILL.md"
     fi
   done
 else
   repo_root=""
+fi
+
+# --- OpenSpec apply skill: committed in the repository (a lane checked out from git sees it), else the copy the
+# executor loads from the home directory (where `openspec init --scope global` puts it, openspec 2.x) ---
+
+# The SKILL.md in a skill directory, links resolved as lane.py's realpath does, or nothing
+skill_file() {
+  [[ -f "$1/SKILL.md" ]] || return 1
+  if [[ -L "$1/SKILL.md" ]]; then
+    readlink -f "$1/SKILL.md" 2>/dev/null
+  else
+    (cd -P "$1" 2>/dev/null && printf '%s/SKILL.md' "$(pwd -P)")
+  fi
+}
+
+# Mirrors GUARD_DENY_READ in lane.py: an omp lane cannot read a skill that resolves under one of these
+OMP_DENY_READ=(.ssh .aws .gnupg .netrc .docker .kube .azure .config/gcloud .config/gh .config/glab-cli .codex .omp/agent .pi/agent)
+
+# $1 is already resolved, so compare it with the resolved home as well as the spelled one
+omp_readable() {
+  local d h home_real
+  home_real=$(cd -P "$HOME" 2>/dev/null && pwd -P)
+  for h in "$HOME" "$home_real"; do
+    [[ -n "$h" ]] || continue
+    for d in "${OMP_DENY_READ[@]}"; do
+      [[ "$1" == "$h/$d" || "$1" == "$h/$d/"* ]] && return 1
+    done
+  done
+  # omp's read splits a target on ";" and ","
+  [[ "$1" != *[';,']* ]]
+}
+
+apply_source="null"
+apply_path=""
+case "$executor" in
+  codex|agy)
+    if [[ "$codex_skill_tracked" == "true" ]]; then
+      apply_source="repo"; apply_path=".agents/skills/openspec-apply-change/SKILL.md"
+    fi ;;
+  omp)
+    if [[ "$omp_skill_tracked" == "true" ]]; then
+      apply_source="repo"; apply_path="$omp_skill_repo_path"
+    fi ;;
+esac
+if [[ "$apply_source" == "null" && -n "${HOME:-}" ]]; then
+  case "$executor" in
+    codex) user_dirs=("$HOME/.agents/skills" "${CODEX_HOME:-$HOME/.codex}/skills") ;;
+    agy) user_dirs=("$HOME/.gemini/config/skills") ;;
+    omp) user_dirs=("$HOME/.agents/skills" "$HOME/.claude/skills") ;;
+  esac
+  for d in "${user_dirs[@]}"; do
+    if f=$(skill_file "$d/openspec-apply-change") && [[ -n "$f" ]]; then
+      if [[ "$executor" != "omp" ]] || omp_readable "$f"; then
+        apply_source="user"; apply_path="$f"; break
+      fi
+    fi
+  done
+fi
+if [[ "$apply_source" == "null" ]]; then
+  j_apply_skill='{"source": null, "path": null}'
+else
+  j_apply_skill="{\"source\": \"$apply_source\", \"path\": $(json_str "$apply_path")}"
 fi
 
 # --- Report ---
@@ -258,7 +327,8 @@ printf '%s\n' "{
     \"current_branch\": $j_branch,
     \"has_origin\": $has_origin,
     \"has_openspec_dir\": $has_openspec_dir,
-    \"agy_apply_skill_tracked\": $codex_skill_tracked
+    \"agy_apply_skill_tracked\": $codex_skill_tracked,
+    \"apply_skill\": $j_apply_skill
   },
   \"verified_against\": {
     \"openspec\": $j_v_openspec,
@@ -300,7 +370,8 @@ printf '%s\n' "{
     \"current_branch\": $j_branch,
     \"has_origin\": $has_origin,
     \"has_openspec_dir\": $has_openspec_dir,
-    \"codex_apply_skill_tracked\": $codex_skill_tracked
+    \"codex_apply_skill_tracked\": $codex_skill_tracked,
+    \"apply_skill\": $j_apply_skill
   },
   \"verified_against\": {
     \"openspec\": $j_v_openspec,
@@ -355,7 +426,8 @@ printf '%s\n' "{
     \"current_branch\": $j_branch,
     \"has_origin\": $has_origin,
     \"has_openspec_dir\": $has_openspec_dir,
-    \"omp_apply_skill_tracked\": $omp_skill_tracked
+    \"omp_apply_skill_tracked\": $omp_skill_tracked,
+    \"apply_skill\": $j_apply_skill
   },
   \"verified_against\": {
     \"openspec\": $j_v_openspec,
