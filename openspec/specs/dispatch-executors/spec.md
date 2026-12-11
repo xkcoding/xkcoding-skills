@@ -1,7 +1,7 @@
 # dispatch-executors Specification
 
 ## Purpose
-Lets the same dispatch workflow hand OpenSpec changes to more than one coding agent — codex, omp or agy — while every lane stays supervised by the rules of the agent actually running in it, and defines the boundaries omp and agy lanes run under.
+Lets the same dispatch workflow hand OpenSpec changes to more than one coding agent — codex, omp, agy or Claude Code — while every lane stays supervised by the rules of the agent actually running in it, and defines the boundaries omp, agy and Claude Code lanes run under.
 
 ## Requirements
 
