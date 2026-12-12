@@ -114,6 +114,10 @@ When the lane's executor reports its goal as limited by usage, the supervisor SH
 - **WHEN** an agy lane, whose executor reports no goal state, is idle with tasks remaining
 - **THEN** the supervisor SHALL NOT send a goal resume, and SHALL handle the lane as a stopped lane: read the pane, surface a question or blocker, or otherwise send one continuation prompt
 
+#### Scenario: claude lane stopped with tasks left
+- **WHEN** a claude lane is idle with tasks remaining, whatever goal state its session records
+- **THEN** the supervisor SHALL NOT send a goal resume, because Claude Code has no command to resume a goal, and SHALL handle the lane as a stopped lane
+
 ### Requirement: Unreadable progress is not unfinished work
 When OpenSpec's apply status cannot be obtained for a lane whose agent is not in the middle of a turn, the sweep SHALL report the lane's progress as unreadable together with the reason, SHALL NOT classify the lane as unfinished or as claiming completion, and SHALL NOT nudge it. A continuation prompt SHALL be refused while the lane's progress is unreadable. An unreadable lane SHALL NOT count as settled. A verdict that does not depend on progress — published, verified, pushed by the lane, blocked, no agent, unknown executor, ambiguous agent, or a parked goal — SHALL be reported as before.
 
@@ -132,3 +136,17 @@ When OpenSpec's apply status cannot be obtained for a lane whose agent is not in
 #### Scenario: OpenSpec reports an error
 - **WHEN** OpenSpec answers with an error message instead of the apply status of an idle lane
 - **THEN** the sweep SHALL report unreadable progress with that message as the reason
+### Requirement: A claude lane's goal state is read from its session record
+For a claude lane, the goal state SHALL be taken from the latest goal evaluation Claude Code recorded in the lane's session transcript: active while the latest evaluation says the condition is not met, complete once it says the condition is met. When the transcript cannot be found or holds no goal evaluation, the goal state SHALL be reported as unavailable with the reason. The pane SHALL NOT be opened or read to obtain it.
+
+#### Scenario: Goal still being worked on
+- **WHEN** a claude lane's latest recorded goal evaluation says the condition is not met
+- **THEN** the overview SHALL report the lane's goal as active
+
+#### Scenario: Goal met
+- **WHEN** a claude lane's latest recorded goal evaluation says the condition is met
+- **THEN** the overview SHALL report the lane's goal as complete, and completion of the lane SHALL still be judged from its tasks and working tree
+
+#### Scenario: Session not yet primed
+- **WHEN** a claude lane's session has no goal evaluation recorded
+- **THEN** the goal state SHALL be reported as unavailable and no goal state SHALL be inferred

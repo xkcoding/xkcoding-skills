@@ -13,7 +13,7 @@ metadata:
 
 把已经 propose 好的 OpenSpec change 交给 agy（Google Antigravity CLI）去做：每个 change 一条 lane——一个独立的 git worktree、一个分支、一个 agy——lane 里跑的就是标准的 OpenSpec apply。你是**调度者**：不写一行实现，只负责派发、盯进度、亲手验收、把验证过的分支 push 出去并开评审请求（PR / MR）。
 
-`/openspec-apply-change` = 我在这里做；`/dispatch:codex` = 派给 codex；`/dispatch:omp` = 派给 omp；`/dispatch:agy` = 派给 agy。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
+`/openspec-apply-change` = 我在这里做；`/dispatch:codex` = 派给 codex；`/dispatch:omp` = 派给 omp；`/dispatch:agy` = 派给 agy；`/dispatch:claude` = 派给另一个 Claude Code 会话。同一个仓库里每个 change 各选各的；任一入口的 `status` 都管仓库里**全部** lane，并按每条 lane 自己的执行者判断。
 
 agy 用的模型与账号是 agy 自己配置的（用户登录的 Google 账号、`/model` 里选的模型），这里不传、不改、不读凭据。
 
@@ -30,7 +30,7 @@ agy 用的模型与账号是 agy 自己配置的（用户登录的 Google 账号
 
 派发可带：`--ready`（评审请求直接开成 ready，默认 draft）、`--no-pr`（只 push，不开评审请求）、`--no-loop`（不武装定时巡检）。
 
-**agy 只有一种姿态：Auto 模式 + agy 自己的 terminal sandbox。** 用户要 `--strict`：说明不提供——agy lane 的每条 git 命令都要出沙箱，严格姿态等于每个 commit 都停下来等人；要严格审批就改用 `/dispatch:codex --strict` 或 `/dispatch:omp --strict`。用户要"跳过审批 / yolo / `--dangerously-skip-permissions`"：同样不提供——Auto 模式已经不需要人盯着，而审查 agent 是 lane 里 git 命令唯一的关卡。
+**agy 只有一种姿态：Auto 模式 + agy 自己的 terminal sandbox。** 用户要 `--strict`：说明不提供——agy lane 的每条 git 命令都要出沙箱，严格姿态等于每个 commit 都停下来等人；要严格审批就改用 `/dispatch:codex --strict`、`/dispatch:omp --strict` 或 `/dispatch:claude --strict`。用户要"跳过审批 / yolo / `--dangerously-skip-permissions`"：同样不提供——Auto 模式已经不需要人盯着，而审查 agent 是 lane 里 git 命令唯一的关卡。
 
 ## 前置检查
 
@@ -79,7 +79,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/lane.py" <子命令> …
 | `create <change> --executor agy` | 建 worktree 与 `change/<change>` 分支；change 还没提交时，把它搬进 worktree 成为该分支的首个 commit。base 分支不会被动 |
 | `launch <change> --executor agy [--reviewed-config]` | 写 lane 的会话级 settings、让 agy 读回确认、在 lane 的 pane 里启动 agy；返回 `state`：`ready` / `dialog` / `exited` / `unknown`，附 `pane_tail`、`model`、`policy_file` |
 | `prompt <change> --goal \| --plain \| --continue \| --correct "<text>"` | 发一条 prompt。发之前自动确认身份、确认 lane 空闲、确认没有弹层；goal 只会发出一次。agy 没有 goal 状态，`--resume` 会被拒绝 |
-| `list [--table]` | 所有 lane（含 codex、omp 的）的总览、执行者与 `verdict`。`--table` 每条 lane 一行，给人看 |
+| `list [--table]` | 所有 lane（含 codex、omp、claude 的）的总览、执行者与 `verdict`。`--table` 每条 lane 一行，给人看 |
 | `record-verify <change>` | 从 stdin 的 JSON 写 `verify.md` 并提交到 lane 分支 |
 | `publish <change> --title "<t>" [--body-file F] [--ready] [--no-pr] [--via gh\|glab\|handoff] [--ack-remote]` | 检查越界 push → 显式 refspec push → 能自己开评审请求就开（或复用已有的），否则交出 `handoff` |
 | `forge [--set gh\|glab\|handoff\|none [--tool NAME]] [--forget]` | 这个远端的 host 用什么开评审请求；选择按 host 记住 |
@@ -118,7 +118,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 
 ## 巡检
 
-`list`（给用户看用 `--table`），然后按每条 lane 的 `verdict` 处理。无变化的 lane 不要去读 pane——巡检会跑很多次，省着用上下文。总览里也会出现 codex 与 omp 的 lane：按同一张表处理，但往它们发东西、处理它们的弹层时，按 `/dispatch:codex`、`/dispatch:omp` 各自的规则来。agy lane 不会出现任何 `goal_*` verdict——agy 不报告 goal 状态，也不要从屏幕上去猜。
+`list`（给用户看用 `--table`），然后按每条 lane 的 `verdict` 处理。无变化的 lane 不要去读 pane——巡检会跑很多次，省着用上下文。总览里也会出现 codex、omp 与 claude 的 lane：按同一张表处理，但往它们发东西、处理它们的弹层时，按 `/dispatch:codex`、`/dispatch:omp`、`/dispatch:claude` 各自的规则来。agy lane 不会出现任何 `goal_*` verdict——agy 不报告 goal 状态，也不要从屏幕上去猜。
 
 | verdict | 做什么 |
 |---|---|
@@ -133,7 +133,7 @@ push 是纯 git，任何托管都一样；**只有"开评审请求"取决于代�
 | `goal_blocked` / `goal_usage_limited` | 只会出现在 codex lane：前者上报；后者按 `/dispatch:codex` 的规则 `prompt --resume`，每次巡检最多一次 |
 | `lane_pushed_itself` | lane 越界了。上报；用户明确接受之后才 `publish --ack-remote` |
 | `no_agent` | 刚 `create` 完还没启动 → `launch`。否则 agy 已退出 → 上报，由用户决定重新 `launch`（goal 已下达过，之后用 `--continue` 续跑）还是进 worktree 原地 `/openspec-apply-change` |
-| `unknown_executor` | lane 里的 agent 不是 codex、omp 或 agy（包括已退役的 pi 留下的 lane），或没有 agent 也没有记录。不碰，上报 |
+| `unknown_executor` | lane 里的 agent 不是 codex、omp、agy 或 claude（包括已退役的 pi 留下的 lane），或没有 agent 也没有记录。不碰，上报 |
 | `ambiguous_agent` | 同一个 worktree 里不止一个 agent。不碰，上报 |
 | `awaiting_user` | 已上报过，一行带过；用户答复后 `note … clear` |
 | `herdr_unreachable` | herdr 连不上（多半是当前会话不在 herdr pane 里）。进度照常报告，但不操纵任何 lane；请用户回到 herdr pane 里再执行 |

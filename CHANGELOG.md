@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **dispatch:claude**（新入口，`dispatch` 插件）：把 OpenSpec change 派给另一个 Claude Code 会话，与 codex / omp / agy 共用同一套派发、巡检、验收、发布流程。lane 不加载用户级配置（插件、skill、MCP、hooks），以会话级 settings 启动：Bash 在 Claude Code 的沙箱里且不许出沙箱、文件工具由随 skill 发布的 `lane-fence.py` 限制在 worktree 内、herdr 的 session hook 由 settings 带入；`launch` 在下达 goal 前确认 settings 被读到；默认 `auto`，`--strict` 为 `acceptEdits`；goal 状态从 transcript 读；`verify.md` 列出 lane 实际用到的全部模型；lane 内 `DISPATCH_LANE` 存在时引擎拒绝派发、续跑与发布。lane 与调度会话共用同一个订阅的额度
 - **editorial-diagram**（新 Skill，`design-skills` 插件）：暖调编辑风示意图，白底、米色面板、一个强调色、圆角卡片、用真实样例行代替空框；输出 SVG + @2x PNG（`rsvg-convert` 渲染，第一次画图前检查渲染器与 Inter 字体，缺了只问不装）。含一张照原图复刻的校准图和两张中文示例
   - 动图：`scripts/animate.py` 读静态 SVG 和声明式时间线（`<name>.anim.json`），逐帧渲染、合成无缝循环的 GIF（可选 MP4）；子命令 `check`（校验、重叠与节奏警告、首尾一致）/ `preview`（每拍一帧的关键帧拼图，帧下印着这一拍的 note）/ `render` / `retime`。12 个有含义的动作：`focus` / `flow` / `packet` / `scan` / `wait` 是瞬时的，`draw` / `appear` / `vanish` / `flip` / `count` / `tween` / `move` 是持久的；数据包经过时步骤标签自动让路；帧率只收 20 / 25（GIF 帧时长是整数个 1/100 秒）
   - 时长按观众的注意力分配：视线移到新位置约 0.3 秒、认出变化约 0.2 秒，近处（约 60px 内）和同一组里的变化不用移视线，只有一闪而过的字计阅读时间（每秒 4 个），同时运动的数据包不超过 2 个；`check` 报太快的动作、太短的拍、停留不够，`retime` 只推后观众来不及看的变化并补到各自的最低时长。两张示例与 agentic-rag 实测图都改用它分配（例如 overview 从 6 秒到 17 秒，各拍长短随事件多少变化）

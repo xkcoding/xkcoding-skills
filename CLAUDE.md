@@ -122,6 +122,16 @@
 - `dispatch/agy/scripts/lane.py`、`doctor.sh` — 与 `dispatch/codex/scripts/` 下的**逐字节相同**
 - `dispatch/agy/references/` — `setup.md`、`known-behaviors.md`（带日期与版本的 herdr / agy / openspec 行为）
 
+### dispatch:claude（MVP）
+
+`/dispatch:claude`：与 `dispatch:codex` 同一套流程，执行者换成另一个 Claude Code 会话（lane 在调度会话结束后继续跑、pane 可见可接手；与调度会话共用同一个订阅的额度）。lane 以 `--setting-sources project,local` 启动，不加载用户的插件、skill、MCP 与 hooks（dispatch 自己也不在 lane 里）；会话级 `--settings` 带入 herdr 的 session hook、沙箱（Bash 不许出沙箱，只可写 worktree、`.git` 里 commit 要写的部分、临时目录与包缓存；网络只到包源）、`.git` 危险部分与凭据目录的 deny、`DISPATCH_LANE` 标记，以及 fence hook——Claude Code 的沙箱不管文件工具，fence 把 Edit / Write 限制在 worktree 内（`--strict` 下越界改为问人）。不 deny 主 checkout 整体：Edit 的 deny 会并入沙箱 denyWrite 并压过 allowWrite，覆盖到 `.git` 就无法 commit。`launch` 在 goal 前确认 settings 被读到（herdr 报出 session id）。默认 `auto`，`--strict` 为 `acceptEdits`。goal 经 `/goal` 下达，状态从 transcript 的 `goal_status` 读；没有 resume。仓库在临时目录下时拒绝启动。仅 macOS / Linux（只在 macOS 实测过）。
+
+**结构**（单个自包含 skill）：
+- `dispatch/claude/SKILL.md` — 与 codex 的 SKILL.md 同构，执行者相关处按 Claude Code 写
+- `dispatch/claude/scripts/lane.py`、`doctor.sh` — 与 `dispatch/codex/scripts/` 下的**逐字节相同**
+- `dispatch/claude/scripts/lane-fence.py` — fence hook（只在此目录），纯标准库，兼容 3.9
+- `dispatch/claude/references/` — `setup.md`、`known-behaviors.md`（带日期与版本的 Claude Code / herdr 行为）
+
 ### peer（MVP）
 
 `/peer`：非严肃场景（方案评审、方案讨论、博客评审、文档配图）里让 Claude 去问 codex / agy / omp，拿回意见或图片；产物永远由 Claude 写，不走 OpenSpec、worktree、评审请求，与 dispatch 互不引用。codex 走 codex-plugin-cc 的 `task`（只读沙箱），agy 与 omp 走 acpx（`agy acp` / `omp acp`），整个 agent 进程用 macOS 的 `sandbox-exec` 包住、写不进目标仓库；`--no-fs --no-terminal` 不能去掉（否则 acpx 在沙箱外代写）。调用前后的仓库变化只报告，不删除不还原。架构图由 Claude 自己用 open-artifact 画，封面与概念插图交给 codex，agy 备选。沙箱只保护目标仓库，防误写不防恶意。
@@ -139,7 +149,7 @@
 - 知识文档放 `references/`，可执行脚本放 `scripts/`，评测用例放 `evals/evals.json`（可选）
 - marketplace 注册在 `.claude-plugin/marketplace.json`
 - 中文注释和文档，代码标识符保持英文
-- dispatch 的引擎（`lane.py`、`doctor.sh`）只改 `dispatch/codex/scripts/`，改完运行 `dispatch/sync-engine.sh`（同步到 `omp/scripts/` 与 `agy/scripts/`）；提交前 `dispatch/sync-engine.sh --check` 必须通过
+- dispatch 的引擎（`lane.py`、`doctor.sh`）只改 `dispatch/codex/scripts/`，改完运行 `dispatch/sync-engine.sh`（同步到 `omp/scripts/`、`agy/scripts/` 与 `claude/scripts/`）；提交前 `dispatch/sync-engine.sh --check` 必须通过
 
 ## OpenSpec 使用
 

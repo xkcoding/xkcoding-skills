@@ -114,3 +114,7 @@ The review request body SHALL contain the final state of the task list, the veri
 #### Scenario: agy lane published
 - **WHEN** a verified agy lane is published
 - **THEN** its review request and its `verify.md` SHALL name agy with its version, the model it used, and the Auto-mode posture, and SHALL NOT name codex or omp
+
+#### Scenario: claude lane published
+- **WHEN** a verified claude lane is published
+- **THEN** its review request and its `verify.md` SHALL name Claude Code with its version, every model that answered in the lane, and the Claude Code posture, and SHALL NOT name codex, omp or agy

@@ -2,8 +2,9 @@
 # dispatch plugin environment diagnostic script
 # Outputs a JSON report of the tools and environment a dispatch depends on.
 #
-# Usage: doctor.sh [--executor codex|omp|agy]   (default codex)
-# The same file ships in dispatch/codex, dispatch/omp and dispatch/agy; only the executor's own checks differ.
+# Usage: doctor.sh [--executor codex|omp|agy|claude]   (default codex)
+# The same file ships in dispatch/codex, dispatch/omp, dispatch/agy and dispatch/claude; only the executor's own
+# checks differ.
 #
 # Read-only: never installs, logs in, or initializes anything.
 # Tools are detected by RUNNING their version command, never by `command -v`:
@@ -18,19 +19,20 @@ VERIFIED_HERDR="0.9.5"
 VERIFIED_CODEX="0.173.0"
 VERIFIED_OMP="19.4.11"
 VERIFIED_AGY="1.5.28"
+VERIFIED_CLAUDE="2.1.345"
 SANDBOX_RUNTIME="0.0.26"   # pinned in lane-guard/package.json
 
 executor="codex"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --executor)
-      if [[ $# -lt 2 ]]; then printf '{"error":"--executor needs a value: codex, omp or agy"}\n'; exit 2; fi
+      if [[ $# -lt 2 ]]; then printf '{"error":"--executor needs a value: codex, omp, agy or claude"}\n'; exit 2; fi
       executor="$2"; shift 2 ;;
     *) printf '{"error":"unknown argument: %s"}\n' "$1"; exit 2 ;;
   esac
 done
-if [[ "$executor" != "codex" && "$executor" != "omp" && "$executor" != "agy" ]]; then
-  printf '{"error":"--executor must be codex, omp or agy"}\n'
+if [[ "$executor" != "codex" && "$executor" != "omp" && "$executor" != "agy" && "$executor" != "claude" ]]; then
+  printf '{"error":"--executor must be codex, omp, agy or claude"}\n'
   exit 2
 fi
 script_dir="${BASH_SOURCE[0]}"
@@ -109,6 +111,17 @@ herdr_integration() {
   printf 'unknown'
 }
 
+# The file herdr installed for one integration (the path in parentheses), or nothing
+herdr_integration_file() {
+  local line
+  while IFS= read -r line; do
+    if [[ "$line" =~ ^[[:space:]]*"$1":[[:space:]]*(current|outdated).*\((/[^\(\)]+)\)[[:space:]]*$ ]]; then
+      printf '%s' "${BASH_REMATCH[2]}"
+      return
+    fi
+  done <<< "$(herdr integration status 2>/dev/null)"
+}
+
 # --- Tools (required: openspec herdr git jq python3 + the executor's own; optional: gh, glab) ---
 # gh / glab only matter for opening the review request; pushing a verified lane needs neither.
 
@@ -127,6 +140,26 @@ gh_authenticated=$(bool quiet gh auth status)
 if [[ "$executor" == "codex" ]]; then
   t_codex=$(probe_tool codex --version)
   codex_logged_in=$(bool quiet codex login status)
+elif [[ "$executor" == "claude" ]]; then
+  t_claude=$(probe_tool claude --version)
+  # Only whether a login is present and of which kind: `claude auth status` also prints the account's e-mail
+  # address and organization, which never leave this script.
+  claude_logged_in="false"
+  claude_auth_method=""
+  if quiet claude --version && quiet jq --version; then
+    claude_status=$(claude auth status 2>/dev/null)
+    claude_logged_in=$(bool quiet jq -e '.loggedIn == true' <<< "$claude_status")
+    claude_auth_method=$(jq -r '.authMethod // empty' <<< "$claude_status" 2>/dev/null)
+    unset claude_status
+  fi
+  claude_herdr_integration=$(herdr_integration claude)
+  # A claude lane loads no user settings; its policy brings back this hook so herdr learns the session
+  claude_herdr_hook=$(herdr_integration_file claude)
+  # Claude Code's sandbox runs on macOS and Linux
+  claude_platform_ok="false"
+  if [[ "${OSTYPE:-}" == darwin* || "${OSTYPE:-}" == linux* ]]; then
+    claude_platform_ok="true"
+  fi
 elif [[ "$executor" == "agy" ]]; then
   t_agy=$(probe_tool agy --version)
   # Sign-in and model, read through slash commands that start no turn and spend no quota. They run in an empty
@@ -193,6 +226,8 @@ has_openspec_dir="false"
 codex_skill_tracked="false"
 omp_skill_tracked="false"
 omp_skill_repo_path=""
+claude_skill_tracked="false"
+claude_skill_repo_path=""
 
 if repo_root=$(git rev-parse --show-toplevel 2>/dev/null) && [[ -n "$repo_root" ]]; then
   is_git_repo="true"
@@ -208,6 +243,15 @@ if repo_root=$(git rev-parse --show-toplevel 2>/dev/null) && [[ -n "$repo_root" 
   fi
   # codex and agy both read .agents/skills
   codex_skill_tracked=$(bool quiet git -C "$repo_root" ls-files --error-unmatch .agents/skills/openspec-apply-change/SKILL.md)
+  # a claude lane reads the apply skill by path: .agents/skills or .claude/skills
+  claude_skill_tracked="false"
+  claude_skill_repo_path=""
+  for d in .agents .claude; do
+    if quiet git -C "$repo_root" ls-files --error-unmatch "$d/skills/openspec-apply-change/SKILL.md"; then
+      claude_skill_tracked="true"
+      [[ -z "$claude_skill_repo_path" ]] && claude_skill_repo_path="$d/skills/openspec-apply-change/SKILL.md"
+    fi
+  done
   # omp discovers .omp/skills, .agents/skills and .claude/skills
   for d in .omp .agents .claude; do
     if quiet git -C "$repo_root" ls-files --error-unmatch "$d/skills/openspec-apply-change/SKILL.md"; then
@@ -232,7 +276,7 @@ skill_file() {
   fi
 }
 
-# Mirrors GUARD_DENY_READ in lane.py: an omp lane cannot read a skill that resolves under one of these
+# Mirrors GUARD_DENY_READ in lane.py: an omp or claude lane cannot read a skill that resolves under one of these
 OMP_DENY_READ=(.ssh .aws .gnupg .netrc .docker .kube .azure .config/gcloud .config/gh .config/glab-cli .codex .omp/agent .pi/agent)
 
 # $1 is already resolved, so compare it with the resolved home as well as the spelled one
@@ -260,16 +304,20 @@ case "$executor" in
     if [[ "$omp_skill_tracked" == "true" ]]; then
       apply_source="repo"; apply_path="$omp_skill_repo_path"
     fi ;;
+  claude)
+    if [[ "$claude_skill_tracked" == "true" ]]; then
+      apply_source="repo"; apply_path="$claude_skill_repo_path"
+    fi ;;
 esac
 if [[ "$apply_source" == "null" && -n "${HOME:-}" ]]; then
   case "$executor" in
     codex) user_dirs=("$HOME/.agents/skills" "${CODEX_HOME:-$HOME/.codex}/skills") ;;
     agy) user_dirs=("$HOME/.gemini/config/skills") ;;
-    omp) user_dirs=("$HOME/.agents/skills" "$HOME/.claude/skills") ;;
+    omp|claude) user_dirs=("$HOME/.agents/skills" "$HOME/.claude/skills") ;;
   esac
   for d in "${user_dirs[@]}"; do
     if f=$(skill_file "$d/openspec-apply-change") && [[ -n "$f" ]]; then
-      if [[ "$executor" != "omp" ]] || omp_readable "$f"; then
+      if [[ "$executor" != "omp" && "$executor" != "claude" ]] || omp_readable "$f"; then
         apply_source="user"; apply_path="$f"; break
       fi
     fi
@@ -292,6 +340,54 @@ j_v_herdr=$(json_str "$VERIFIED_HERDR")
 j_v_codex=$(json_str "$VERIFIED_CODEX")
 
 # printf (a builtin) rather than cat: the report must still print on a minimal PATH
+if [[ "$executor" == "claude" ]]; then
+printf '%s\n' "{
+  \"executor\": \"claude\",
+  \"tools\": {
+    \"openspec\": $t_openspec,
+    \"herdr\": $t_herdr,
+    \"claude\": $t_claude,
+    \"git\": $t_git,
+    \"jq\": $t_jq,
+    \"python3\": $t_python3,
+    \"gh\": $t_gh,
+    \"glab\": $t_glab
+  },
+  \"required_tools\": [\"openspec\", \"herdr\", \"claude\", \"git\", \"jq\", \"python3\"],
+  \"optional_tools\": [\"gh\", \"glab\"],
+  \"logins\": {
+    \"claude_logged_in\": $claude_logged_in,
+    \"claude_auth_method\": $(json_str "$claude_auth_method"),
+    \"gh_authenticated\": $gh_authenticated
+  },
+  \"env\": {
+    \"in_herdr_pane\": $in_herdr_pane,
+    \"herdr_pane_id\": $j_pane,
+    \"herdr_server_version\": $j_server,
+    \"sandbox_platform\": $(json_str "${OSTYPE:-unknown}"),
+    \"sandbox_platform_supported\": $claude_platform_ok,
+    \"herdr_claude_integration\": $(json_str "$claude_herdr_integration"),
+    \"herdr_claude_hook\": $(json_str "$claude_herdr_hook")
+  },
+  \"repo\": {
+    \"is_git_repo\": $is_git_repo,
+    \"is_main_checkout\": $is_main_checkout,
+    \"root\": $j_root,
+    \"current_branch\": $j_branch,
+    \"has_origin\": $has_origin,
+    \"has_openspec_dir\": $has_openspec_dir,
+    \"claude_apply_skill_tracked\": $claude_skill_tracked,
+    \"apply_skill\": $j_apply_skill
+  },
+  \"verified_against\": {
+    \"openspec\": $j_v_openspec,
+    \"herdr\": $j_v_herdr,
+    \"claude\": $(json_str "$VERIFIED_CLAUDE")
+  }
+}"
+exit 0
+fi
+
 if [[ "$executor" == "agy" ]]; then
 printf '%s\n' "{
   \"executor\": \"agy\",
