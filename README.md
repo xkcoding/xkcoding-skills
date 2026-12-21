@@ -1,6 +1,6 @@
 # xkcoding-skills
 
-个人 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) Skills 仓库。每个 Skill 赋予 Claude Code Agent 一项专业能力。
+个人 Skills 仓库。支持 Claude Code 插件安装，[editorial-diagram](#跨-agent-安装-editorial-diagram) 还可以单独安装到其他支持 Agent Skills 的工具。
 
 ## Skills
 
@@ -15,7 +15,28 @@
 | [dispatch:codex](dispatch/) | 把已 propose 的 OpenSpec change 派发给 codex：每个 change 一条 herdr worktree lane，进度由 OpenSpec 管，调度者验收后开评审请求（PR / MR，不绑定 GitHub） | MVP |
 | [dispatch:omp](dispatch/) | 同上，执行者换成 omp（oh-my-pi，模型用 omp 自己的配置，可接 GLM 等第三方模型）；lane 的 shell 跑在 OS 沙箱里，文件读写限定在 lane 内，只开五个工具 | MVP |
 
-## 前置要求
+## 跨 Agent 安装 editorial-diagram
+
+使用 [Skills CLI](https://github.com/vercel-labs/skills) 选择目标 Agent。只安装这一项，无需 Claude Code。已通过 Marketplace 或手动安装同名技能时，请先确认要使用哪份，避免多份同时触发。
+
+```bash
+# 全局安装，交互选择 Agent
+npx skills add xkcoding/xkcoding-skills --skill editorial-diagram -g
+
+# 也可以在项目根目录只给指定 Agent 安装
+npx skills add xkcoding/xkcoding-skills --skill editorial-diagram -a codex claude-code cursor
+
+# 从本地检出安装，路径指向仓库根目录
+npx skills add /path/to/xkcoding-skills --skill editorial-diagram -g
+```
+
+只需执行其中一条。安装范围由 `-g` 控制，去掉它只装到当前项目。可用 `--copy` 替代符号链接，目标名称见 [Agent 列表](https://github.com/vercel-labs/skills/blob/main/docs/agents.md)。若宿主不在列表中但支持 [Agent Skills](https://agentskills.io/specification)，可将整个 `editorial-diagram/` 放到该宿主的技能目录。
+
+- 安装时需要 Node.js 和 npx（Skills CLI 1.10.1 要求 Node.js 22.20+）。使用 GitHub 来源时还需 Git。
+- 运行时需要读写工作区并执行 Python 3.9+ 的权限。静态 PNG 和关键帧需要 `rsvg-convert`，建议安装 Inter 和中文字体。GIF 还需 FFmpeg，MP4 还需 libx264。脚本不会自动安装这些依赖。
+- 在仓库根目录可运行 `python3 -B editorial-diagram/scripts/preflight.py` 检查环境。安装后新开会话，试试“用 editorial-diagram 画一张中文静态图，用两次支付回调解释为什么只入账一次”。具备看图能力的宿主还能复查排版。
+
+## 其他技能与 Claude Code 插件的前置要求
 
 - Python 3（标准库，无外部依赖）
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI 已安装

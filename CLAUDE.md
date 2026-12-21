@@ -64,7 +64,9 @@
 
 **结构**：
 - `editorial-diagram/SKILL.md` — 六条风格原则、适用边界（7 个业务场景实测）、色板（像素取色 + 用户对比选定的底色、色阶、三族强调色）与按上下文选色、字号尺寸、先定形态、流程（渲染后必须看图）、动图
-- `editorial-diagram/scripts/preflight.sh` — 第一次画图前的检查：`rsvg-convert` 在不在、渲染器能不能用上 Inter（实际渲染比对，不信 `fc-match`）、有没有 `ffmpeg`
+- `editorial-diagram/scripts/preflight.py` — 用实际渲染检查 Inter 和工具可用性，`preflight.sh` 保留为旧入口
+- `editorial-diagram/scripts/render.py` — 校验配色和字体后用 librsvg 导出 @2x PNG
+- `tests/editorial_diagram_install.py` — 用 npx 在临时目录测试全局和项目级安装，兼容多种 Agent。技能内的资源相对 SKILL.md 定位，不依赖客户端专用变量
 - `editorial-diagram/scripts/animate.py` — 动图：`check` / `preview` / `render` / `retime`（按注意力分配时长），纯 Python 标准库，兼容 3.9，每个子命令输出一个 JSON；透明度一律走外套 `<g>`（样式表优先于属性）
 - `editorial-diagram/scripts/route.py` — 途经点 → 带圆角的直角折线 path（JSON 输出）
 - `editorial-diagram/scripts/palette.py` — 配色：`check`（配色规则校验，只读）/ `record`（一组图的 `palette.json`）/ `accent`（强调色 5 个值整套替换）/ `list`；强调色三族只在这里定义，`animate.py` 补 class 时从这里取，跟随图的强调色

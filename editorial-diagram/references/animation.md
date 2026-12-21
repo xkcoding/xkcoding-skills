@@ -229,14 +229,18 @@
 
 ## 命令
 
+把 `$S` 替换为当前技能的 `scripts` 绝对路径，在工作区执行。
+
 ```bash
-A="${CLAUDE_SKILL_DIR}/scripts/animate.py"
-python3 "$A" check   <name>.svg <name>.anim.json
-python3 "$A" preview <name>.svg <name>.anim.json
-python3 "$A" preview <name>.svg <name>.anim.json --at 2.6,4.2
-python3 "$A" render  <name>.svg <name>.anim.json
-python3 "$A" render  <name>.svg <name>.anim.json --mp4 <name>.mp4 --zoom 1.5 --colors 48
-python3 "$A" retime  <name>.svg <name>.anim.json -o <name>.anim.json
+python3 -B "$S/animate.py" retime "diagram/flow.svg" "diagram/flow.anim.json" -o "diagram/flow.anim.json"
+python3 -B "$S/animate.py" check "diagram/flow.svg" "diagram/flow.anim.json"
+python3 -B "$S/animate.py" preview "diagram/flow.svg" "diagram/flow.anim.json" --at 2.6,4.2
+```
+
+查看拼图并修正问题后再单独运行合成命令。需要视频时在末尾加 `--mp4 "diagram/flow.mp4"`。
+
+```bash
+python3 -B "$S/animate.py" render "diagram/flow.svg" "diagram/flow.anim.json"
 ```
 
 | 子命令 | 做什么 | 需要 |
@@ -255,7 +259,7 @@ python3 "$A" retime  <name>.svg <name>.anim.json -o <name>.anim.json
 
 输出都是一个 JSON：
 
-- 共有：`ok`、`fps`、`pace`、`seconds`（一轮时长，已乘 pace）、`frames`、`beats`、`injected_classes`（从模板补进帧里的 class；图换过强调色时，补进来的值按图自己的那一族翻译，认不出强调色就按橙色补，所以换色后的图照常做动图）、`warnings`。
+- check、preview 和 render 共有：`ok`、`fps`、`pace`、`seconds`（一轮时长，已乘 pace）、`frames`、`beats`、`injected_classes`（从模板补进帧里的 class；图换过强调色时，补进来的值按图自己的那一族翻译，认不出强调色就按橙色补，所以换色后的图照常做动图）、`warnings`。
 - `check`：`loop_ok`；首尾不一致时 `errors` 写出第一个不同的元素。
 - `preview`：`sheet`（拼图路径）、`keyframes`（每拍取帧的时刻和 note）、`frames_at`（`--at` 的单帧路径）。
 - `render`：`outputs`（每个文件的路径和字节数）、`width`、`height`、`zoom`、`colors`。

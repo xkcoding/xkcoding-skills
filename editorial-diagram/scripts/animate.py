@@ -28,6 +28,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from preflight import add_tool_paths
+from render import check_renderer
 from palette import ACCENTS, DEFAULT_ACCENT, ROLES, accent_families  # noqa: E402  色值表只在 palette.py 定义
 
 SVG_NS = "http://www.w3.org/2000/svg"
@@ -290,8 +292,15 @@ class Scene:
         if not isinstance(self.tl, dict):
             fail("时间线应为 JSON 对象")
         self.root = self.tree.getroot()
-        vb = [float(v) for v in (self.root.get("viewBox") or "0 0 0 0").replace(",", " ").split()]
-        self.width, self.height = (vb[2], vb[3]) if len(vb) == 4 else (float(self.root.get("width", 0)), float(self.root.get("height", 0)))
+        try:
+            vb = [float(v) for v in self.root.get("viewBox", "").replace(",", " ").split()]
+            if vb and len(vb) != 4:
+                fail("SVG viewBox 需要四个数字")
+            self.width, self.height = vb[2:] if vb else (float(self.root.get("width", 0)), float(self.root.get("height", 0)))
+        except ValueError:
+            fail("请用数字指定 SVG viewBox 或宽高")
+        if any(not math.isfinite(v) for v in vb) or not all(isnum(n) and n > 0 for n in (self.width, self.height)):
+            fail("请提供有效的 SVG viewBox 或正数宽高")
         self._inject_classes()
         self.ids = {el.get("id"): el for el in self.root.iter() if el.get("id")}
         self.paths = {}
@@ -432,7 +441,11 @@ class Scene:
             for ai, a in enumerate(b["actions"]):
                 self._action(a, f"beats[{bi}].actions[{ai}]", b["t0"], b["dur"])
         self._beat = None
-        for ai, a in enumerate(self.tl.get("ambient") or []):
+        ambient = self.tl.get("ambient", [])
+        if not isinstance(ambient, list):
+            E.append("ambient 应为动作列表")
+            ambient = []
+        for ai, a in enumerate(ambient):
             if isinstance(a, dict) and a.get("do") in PERSISTENT:
                 E.append(f"ambient[{ai}]：ambient 只放瞬时动作（{', '.join(TRANSIENT)}），{a.get('do')} 是持久动作")
                 continue
@@ -1209,6 +1222,7 @@ def cmd_preview(args):
     sc = load(args)
     if sc.errors:
         fail(sc.errors)
+    font = check_renderer(args.allow_fallback)
     keys = [(i + 1, sc.keyframe(b), b["note"]) for i, b in enumerate(sc.beats)]
     out = Path(args.o) if args.o else default_out(args, ".preview.png")
     singles = []
@@ -1243,7 +1257,7 @@ def cmd_preview(args):
             p = Path(args.timeline).parent / f"{Path(args.svg).stem}.at-{t:.2f}.png"
             rsvg(sc.frame(t), p, 2)
             singles.append(str(p))
-    print(json.dumps({"ok": True, "sheet": str(out), "keyframes": [{"beat": k, "t": round(t, 2), "note": n} for k, t, n in keys],
+    print(json.dumps({"ok": True, "font": font, "sheet": str(out), "keyframes": [{"beat": k, "t": round(t, 2), "note": n} for k, t, n in keys],
                       "frames_at": singles, **summary(sc)}, ensure_ascii=False, indent=2))
 
 
@@ -1267,7 +1281,7 @@ def xml_escape(s):
 
 def cmd_render(args):
     need_tool("rsvg-convert"); need_tool("ffmpeg")
-    if args.zoom <= 0 or not (2 <= args.colors <= 256):
+    if not math.isfinite(args.zoom) or args.zoom <= 0 or not (2 <= args.colors <= 256):
         fail("--zoom 应 > 0，--colors 应在 2–256 之间")
     sc = load(args)
     if sc.errors:
@@ -1275,6 +1289,11 @@ def cmd_render(args):
     ok, diff = sc.loop_check()
     if not ok:
         fail(f"首尾两帧不一致，第一个不同的元素：{diff}")
+    font = check_renderer(args.allow_fallback)
+    if args.mp4:
+        encoders = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True)
+        if "libx264" not in encoders.stdout.split():
+            fail("当前 ffmpeg 不支持 libx264，去掉 --mp4 可以只生成 GIF")
     gif = Path(args.gif) if args.gif else default_out(args, ".gif")
     mp4 = Path(args.mp4) if args.mp4 else None
     with tempfile.TemporaryDirectory(prefix="ed-render-") as tmp:
@@ -1306,7 +1325,7 @@ def cmd_render(args):
             if r.returncode != 0:
                 fail("ffmpeg 合成 MP4 失败", cmd=cmd, stderr=r.stderr.strip()[-800:])
             outs.append({"file": str(mp4), "bytes": mp4.stat().st_size})
-    print(json.dumps({"ok": True, "outputs": outs, "width": w, "height": h, "zoom": args.zoom, "colors": args.colors,
+    print(json.dumps({"ok": True, "font": font, "outputs": outs, "width": w, "height": h, "zoom": args.zoom, "colors": args.colors,
                       **summary(sc)}, ensure_ascii=False, indent=2))
 
 
@@ -1401,6 +1420,8 @@ def main():
                            ("retime", "按注意力与阅读的时间模型重新分配每拍时长")):
         p = sub.add_parser(name, help=helptext)
         p.add_argument("svg"); p.add_argument("timeline")
+        if name in ("preview", "render"):
+            p.add_argument("--allow-fallback", action="store_true", help="允许使用回退字体")
         if name == "preview":
             p.add_argument("-o", help="拼图输出路径（默认 <svg 名>.preview.png，放在时间线旁边）")
             p.add_argument("--at", help="逗号分隔的时刻（秒），另外输出这些时刻的 @2x 单帧")
@@ -1412,12 +1433,15 @@ def main():
             p.add_argument("--zoom", type=float, default=2.0, help="缩放，默认 2（与静态 @2x 一致）")
             p.add_argument("--colors", type=int, default=64, help="GIF 调色板颜色数，默认 64")
     args = ap.parse_args()
+    add_tool_paths()
     if not args.cmd:
         ap.error("缺少子命令（check / preview / render）")
     try:
         {"check": cmd_check, "preview": cmd_preview, "render": cmd_render, "retime": cmd_retime}[args.cmd](args)
     except SystemExit:
         raise
+    except (OSError, RuntimeError, ValueError) as e:
+        fail(str(e))
     except Exception as e:  # 意外错误也按 JSON 报出，以 2 退出（时间线有错是 1）
         print(json.dumps({"ok": False, "errors": [f"内部错误：{type(e).__name__}: {e}"]}, ensure_ascii=False, indent=2))
         raise SystemExit(2)

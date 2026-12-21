@@ -1,16 +1,23 @@
 ---
 name: editorial-diagram
 description: >-
-  Draws explanatory technical diagrams (flow, mechanism, data-structure, timeline, layered system overview) as SVG + @2x PNG in a warm editorial style: white canvas, warm beige panels, one accent (orange by default), soft group tints, sans-serif labels, rounded cards, concrete example rows instead of abstract boxes — the look of Anthropic's engineering-article figures such as "Building always-on agents" (2026-11). Can also turn a finished figure into a seamlessly looping animated GIF / MP4 where packets carry data along the connectors, rows appear and states flip.
-  Use when the user wants a diagram, 配图, 动图 or 动态流程图 in this style: says 暖调 / 编辑风 / always-on 那种图 / Anthropic 那种配图 / editorial diagram / animated diagram / 让这张图动起来 / 和之前那组图一个风格, or asks to redraw an existing figure to match it. For dark-theme or multi-colour category diagrams, deployment topologies and full call graphs use baoyu-diagram or draw.io instead; for painted or AI-generated illustrations use an image-generation skill.
+  Draw or redraw technical diagrams in warm editorial / Anthropic engineering article style. 暖调编辑风配图、流程机制、时间线、带样例的表格、泳道和分层系统总览，输出 SVG 和 @2x PNG，可按时间线制作循环 GIF、MP4。适用于“Anthropic 那种配图”“always-on 那种图”“和之前那组图一个风格”“让这张图动起来”等请求。深色、多类别彩色图、部署拓扑、全量调用图或绘画插图请另选工具。
 metadata:
   author: xkcoding
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # editorial-diagram — 暖调编辑风示意图
 
 产物是一个 SVG 加一张 @2x PNG；需要时再加一张无缝循环的 GIF（可选 MP4）。风格取自 Anthropic《Building always-on agents》（2026-11）里的 8 张配图。`examples/timers.svg` 是照着其中一张复刻的，可以用来对照原图；`examples/osmosis-sync.svg` 是同一风格的中文图。
+
+## 定位资源与执行命令
+
+以本次加载的 `SKILL.md` 的父目录为根，使用同一安装下的 [模板](assets/template.svg)、示例、参考文档和脚本。优先使用宿主给出的技能路径或资源链接。若只提供正文，先在项目及用户的技能目录定位同名 `SKILL.md`，核实旁边有 `scripts/` 和 `assets/`。无法定位时说明缺少哪些文件，不臆测安装位置。
+
+下面的命令以项目工作区为当前目录。每次调用时，把 `$S` 替换为上述根目录下 `scripts` 的绝对路径，保留引号。`$S` 仅是文档占位符，宿主不会自动设置它。示例用 `diagram/flow` 作为文件名前缀，请换成实际输出路径。先创建输出目录，不在技能目录写入产物。Windows 可用 `py -3 -X utf8` 代替 `python3`。
+
+需要询问时用宿主的提问功能或直接在对话中问。需要看图时用可用的图像查看工具打开实际渲染的 PNG。没有图像能力时仍执行自动检查，交付预览并明确说明视觉检查未完成。没有执行权限时可提供 SVG 源码和复现命令，不声称已渲染。
 
 ## 这个风格靠什么成立
 
@@ -52,7 +59,8 @@ metadata:
 
 | 文件 | 何时加载 |
 |---|---|
-| `scripts/preflight.sh` | 第一次画图前跑一次，见「第一次画图前」 |
+| `scripts/render.py` | 校验配色和实际字体，输出 @2x PNG |
+| `scripts/preflight.py` | 第一次画图前跑一次，见「第一次画图前」 |
 | `assets/template.svg` | 每张图都从这里起手，`<style>` 和 `<defs>` 原样保留 |
 | [references/components.md](references/components.md) | 写某个组件（表格面板、票据卡片、泳道、时序图、分层全景、扇出与汇总、连线、图表、图例）前查它的尺寸和写法 |
 | `scripts/route.py` | 画折线时：按途经点生成带圆角的 path，见 components.md「连线」 |
@@ -129,11 +137,10 @@ metadata:
 ### 配色工具
 
 ```bash
-P="${CLAUDE_SKILL_DIR}/scripts/palette.py"
-python3 "$P" check  <name>.svg [--series diagram/palette.json]   # 交付前跑；只读，问题一次报全
-python3 "$P" record <name>.svg                                   # 一组图每交付一张就记一次，写到图同目录的 palette.json
-python3 "$P" accent <name>.svg slate                             # 整套换强调色（默认原地改写，-o 另存）
-python3 "$P" list                                                # 色池
+python3 -B "$S/palette.py" check "diagram/flow.svg" --series "diagram/palette.json"
+python3 -B "$S/palette.py" record "diagram/flow.svg"   # 仅在确认交付一组图时记录
+python3 -B "$S/palette.py" accent "diagram/flow.svg" slate -o "diagram/flow-slate.svg"   # 仅在需要换色时
+python3 -B "$S/palette.py" list
 ```
 
 - `check` 报错就改图重跑，直到通过；警告可以接受，也可以照提示改。一组图的第一张还没有 `palette.json`，`check --series` 只给一条警告，通过后 `record` 生成它。
@@ -154,35 +161,24 @@ python3 "$P" list                                                # 色池
 
 ## 第一次画图前（检查一次）
 
-PNG 由 `rsvg-convert`（librsvg）渲染；原图的英文字体是 Inter；动图还要 `ffmpeg` 合成。都由用户决定装不装，**不要自己动手装**。
-
 ```bash
-sh "${CLAUDE_SKILL_DIR}/scripts/preflight.sh"
+python3 -B "$S/preflight.py"
 ```
 
-输出三行：`renderer=`、`font=`、`ffmpeg=`。
+脚本仅检查。依赖缺失时，先说明影响和安装选项，用户选择后再安装。
 
-- `renderer=missing`：用 AskUserQuestion 问一次，给出安装命令，用户选了才执行。
-  - macOS：`brew install librsvg`
-  - Debian / Ubuntu：`sudo apt install librsvg2-bin`
-  - 用户不装，就只能交付 SVG，流程第 4 步的看图检查也做不了，要如实告诉用户。
-- `font=installed` 或 `font=skipped`：直接开始画，不提字体的事。
-- `font=missing`：用 AskUserQuestion 问一次，附一句「影响：英文会用 Helvetica Neue，和原图字形略有差别；中文不受影响」。给三个选项：
-  1. **用 Homebrew 装**：`brew install --cask font-inter`（macOS，Inter 4.x，SIL OFL 开源授权，装到 `~/Library/Fonts`）。用户选了才执行。
-  2. **自己装**：给出官网 https://rsms.me/inter/ ，用户装好后告诉你，你再检查一遍。Linux 用发行版的包管理器装 Inter，或者从官网下载。
-  3. **不装，用 Helvetica Neue**：执行 `mkdir -p ~/.config/editorial-diagram && touch ~/.config/editorial-diagram/skip-inter`，以后就不再问了。告诉用户：想重新被问到，删掉这个文件就行。
-- 装完 Inter 后：有 `fc-cache` 就先跑 `fc-cache -f`，再跑一遍检查脚本。还是 `font=missing`，说明渲染器看不到这个字体：如实告诉用户，用回退字体继续画，不要反复重装。
-- `ffmpeg=missing`：只影响动图的最后一步（合成 GIF / MP4）。静态图、时间线检查、关键帧预览都不需要它，照常做。要出动图时用 AskUserQuestion 问一次，用户选了才执行：
-  - macOS：`brew install ffmpeg`
-  - Debian / Ubuntu：`sudo apt install ffmpeg`
-  - 用户不装，就交付静态图和关键帧拼图，说明动图没有合成。
+- Python 3.9+，只用标准库。macOS 的终端若漏掉 Homebrew 路径，脚本会补查 `/opt/homebrew/bin` 和 `/usr/local/bin`。找不到 Python 时也可直接用相应路径的 python3。
+- `renderer=missing` 时，macOS 可用 `brew install librsvg`，Debian / Ubuntu 用 `sudo apt install librsvg2-bin`。若为 `renderer=broken` 先检查探针报错。渲染器不可用时只能提供 SVG 源文件并说明未验图。
+- **`font=unavailable` 表示已有字体文件，当前环境用不上。** macOS 沙箱可能看不到用户字体。按宿主权限流程申请在可读取字体的环境中运行渲染命令。每条渲染命令都会重新实测字体。不要重装字体、改用其他渲染后端或自动允许回退。若无法取得权限，说明限制，用户同意后才对本次每条渲染命令加 `--allow-fallback`。
+- `font=installed` 可正常渲染。`font=skipped` 表示用户以前明确选过回退。若 `font=missing`，先核实当前环境是否能看到字体，确认缺失再问一次。可选 `brew install --cask font-inter`（macOS）、从 https://rsms.me/inter/ 自行安装或使用回退字体。安装后重新检查。回退可能改变英文宽度，需重新看图。仅在用户明确希望以后一直跳过时创建 `~/.config/editorial-diagram/skip-inter`，删除该文件可恢复检查。
+- `ffmpeg=missing` 或 `ffmpeg=broken` 仅影响动图合成。需要时可选 `brew install ffmpeg` 或 `sudo apt install ffmpeg`。不装则交付静态图、时间线和拼图。MP4 还需 libx264。
 
 ## 先定形态：静态图还是动图
 
-用户已经说明形态（「动图」「静态图」「和之前那组一样」）就照做，不问。没说明时，动笔前用 AskUserQuestion 问一次：
+用户已经说明形态（「动图」「静态图」「和之前那组一样」）就照做，不问。没说明时，动笔前问一次：
 
 - 一张图：两个选项——「静态图」与「动图（同时交付静态图）」。推荐的放第一个，标「推荐」，描述里写一句从上下文得出的理由。
-- 一次要配几张图：一个多选问题，逐张列出「图名 · 推荐形态 · 理由」，让用户勾选哪几张做成动图。AskUserQuestion 一个问题最多 4 个选项：图多于 4 张时，把建议保持静态的几张连同理由写进问题正文，选项只放动图候选。
+- 一次要配几张图时，列出每张图的推荐形态和理由，让用户一次回复需要动图的编号。
 - 检查脚本报 `ffmpeg=missing` 时，动图选项里写明要先装 ffmpeg。
 
 推荐时可以用的事实：
@@ -194,18 +190,18 @@ sh "${CLAUDE_SKILL_DIR}/scripts/preflight.sh"
 ## 流程
 
 1. **先想清楚这张图只讲哪一件事：** 焦点是谁，主线是哪几步。焦点不止一个就拆成几张图。原文 8 张图，每张只讲一个组件。
-2. 复制 `assets/template.svg`，`<style>` 和 `<defs>` 原样保留，清掉演示内容。组件的写法查 [references/components.md](references/components.md)；折线用 `scripts/route.py` 生成。版式相近的可以从 `examples/` 里拿一张起手。
+2. 复制 `assets/template.svg`，`<style>` 和 `<defs>` 原样保留，清掉演示内容。组件的写法查 [references/components.md](references/components.md)；折线用 `scripts/route.py` 生成。先读版式最接近的一份示例，沿用其间距、字号、行卡和连线组织方式。保留模板样式，避免从零猜布局。
 3. 上色只用样式表里的 class，不要在元素上直接写 `fill` / `stroke` 颜色。唯一的例外是图标上的小实心三角。用哪些颜色按「色板 → 按上下文选色」判断；同一组图先读同目录的 `palette.json`。想用色池之外的颜色时，先回去看原则 1。
-4. 按下面的方法渲染 PNG，然后**用 Read 打开 PNG 看一遍**：文字有没有出框或压到线，标签和箭头有没有打架，橙色是不是只落在焦点上（没有焦点时只落在标题上）。有问题就改 SVG 重新渲染，直到干净为止。不看图就交付，十有八九会有文字压线。
-5. 跑 `palette.py check`（同一组图加 `--series`），通过后交付 `<name>.svg` 和 `<name>@2x.png`，默认保存在输入文件同目录下的 `diagram/`；同一组图每交付一张就 `palette.py record` 一次。要放进 Obsidian 笔记、走 CDN 的话，交给 md-image-rehost，带 `--lossless`。
+4. 按下面的方法渲染 PNG，然后**用图像查看工具打开 PNG 看一遍**：文字有没有出框或压到线，标签和箭头有没有打架，橙色是不是只落在焦点上（没有焦点时只落在标题上）。有问题就改 SVG 重新渲染，直到干净为止。不看图就交付，十有八九会有文字压线。
+5. `render.py` 已调用 `palette.py check`，所有错误修完再导出，逐条复核警告。一组图加 `--series`，每交付一张再 `palette.py record` 一次。默认将 SVG 与 PNG 放在输入文件同目录的 `diagram/`，无输入文件时用当前工作区的 `diagram/`。只在用户要求发布时处理上传，确认工具可用和目标明确。
 
 ## 渲染
 
 ```bash
-rsvg-convert -z 2 <name>.svg -o <name>@2x.png
+python3 -B "$S/render.py" "diagram/flow.svg"
 ```
 
-没装 Inter 时，英文按模板里的字体列表落到 Helvetica Neue，中文落到冬青黑体或苹方。
+同一组图在命令末尾加 `--series "diagram/palette.json"`。脚本使用 `rsvg-convert -z 2`，输出同目录的 `flow@2x.png`。检查成图时尤其注意中英混排、缺字、截断、表格对齐和箭头落点。修改源图后重新生成并看图。
 
 ## 动图
 
@@ -226,21 +222,25 @@ rsvg-convert -z 2 <name>.svg -o <name>@2x.png
 
 每一拍必须写一句 `note`。拍可以声明属于第几步，当前步骤的标签保持原样，其余变淡。
 
-**看关键帧，再合成。** 模型看不了 GIF，靠关键帧拼图核对：
+**看关键帧，再合成。** 用关键帧拼图核对动作：
 
 ```bash
-A="${CLAUDE_SKILL_DIR}/scripts/animate.py"
-python3 "$A" retime  <name>.svg <name>.anim.json -o <name>.anim.json   # 按注意力分配每拍时长
-python3 "$A" check   <name>.svg <name>.anim.json     # 校验、重叠与节奏警告、首尾是否接得上
-python3 "$A" preview <name>.svg <name>.anim.json     # 每拍一帧的拼图，帧下印着 note
-python3 "$A" render  <name>.svg <name>.anim.json     # 合成 <name>.gif；--mp4 另出视频
+python3 -B "$S/animate.py" retime "diagram/flow.svg" "diagram/flow.anim.json" -o "diagram/flow.anim.json"
+python3 -B "$S/animate.py" check "diagram/flow.svg" "diagram/flow.anim.json"
+python3 -B "$S/animate.py" preview "diagram/flow.svg" "diagram/flow.anim.json"
 ```
 
-用 Read 打开拼图，逐拍对照 note：画面讲的是不是这一拍说的事、文字有没有出框、数据包有没有压住东西。`check` 报的警告带时刻，用 `preview --at <秒>` 出那一刻的单帧看。都干净了再 `render`。
+查看拼图并修正问题后再单独运行合成命令。需要视频时在末尾加 `--mp4 "diagram/flow.mp4"`。
+
+```bash
+python3 -B "$S/animate.py" render "diagram/flow.svg" "diagram/flow.anim.json"
+```
+
+用图像查看工具打开拼图，逐拍对照 note：画面讲的是不是这一拍说的事、文字有没有出框、数据包有没有压住东西。`check` 报的警告带时刻，用 `preview --at <秒>` 出那一刻的单帧看。都干净了再 `render`。
 
 **时长按观众的注意力分配，不照搬原文的节奏。** 原文动图（2026-12 实测：120 帧、每帧 5/100 秒、6 秒一循环）一拍 0.5–1.5 秒，用户看过按这个节奏做的动图，反馈偏快：不少变化在视线移过去之前就结束了。观众每移一次视线约 0.3 秒、认出变化约 0.2 秒，一闪而过的字按每秒 4 个读，同时运动的东西跟不过 2 个。时间线先按想讲的顺序写个大概，再跑 `retime` 让脚本按这些规律分配每拍时长，`check` 会指出太快的动作和太短的拍。依据和规则见 [references/animation.md](references/animation.md) 的「时长怎么定」。
 
-**交付。** 默认 GIF（无限循环），和 SVG、@2x PNG 放在一起；要视频就加 MP4。走 md-image-rehost 发到 CDN 时用 `--keep-gif` 保留动画（bucket 要把 `.gif` 排除在原图保护之外，否则样式会把 GIF 压成单帧）。
+**交付。** 默认交付无限循环 GIF、SVG、@2x PNG 和可编辑的时间线。要视频时加 MP4。若用户要求发布，确认目标平台会保留 GIF 动画。
 
 ## 技术事实
 

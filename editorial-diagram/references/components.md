@@ -112,8 +112,10 @@
 
 折线不要手写圆角，用 `scripts/route.py` 按途经点生成：手写的 `Q` 容易把拐角方向写反，短线段上两个圆角还会重叠。
 
+把 `$S` 替换为当前技能的 `scripts` 绝对路径，在工作区执行。
+
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/route.py" "732,213 732,316 100,316 100,241" --class flow --id e-answer
+python3 -B "$S/route.py" "732,213 732,316 100,316 100,241" --class flow --id e-answer
 # → {"ok": true, "d": "M732,213 V306 Q732,316 722,316 H110 Q100,316 100,306 V241", "length": 802.46, "path": "<path id=…/>"}
 ```
 
