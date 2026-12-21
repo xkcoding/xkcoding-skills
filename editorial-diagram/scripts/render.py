@@ -1,16 +1,21 @@
-"""Export a checked SVG at 2×. Share the same font gate with animation exports."""
+"""检查配色后将 SVG 导出为两倍分辨率的 PNG，与动画共用字体检查。"""
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
+# 隔离模式不自动加入脚本目录，始终从同一份技能加载辅助模块。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from palette import Parser, fail, out, run_check
 from preflight import probe
 
 
-def check_renderer(allow_fallback=False):
+def check_renderer(allow_fallback=False, *, require_ffmpeg=False):
     info = probe()
     if not info["renderer"].startswith("ok "):
         fail("rsvg-convert 不可用，请检查 preflight.py 输出", probe=info)
+    if require_ffmpeg and not info["ffmpeg"].startswith("ok "):
+        fail("ffmpeg 不可用，仍可使用 preview 导出关键帧拼图", probe=info)
     if info.get("font") not in ("installed", "skipped") and not allow_fallback:
         if info.get("font") == "unavailable":
             fail("本机已有 Inter，但当前渲染器看不到。请检查宿主字体权限，获准后在可访问字体的环境中重试。", probe=info)

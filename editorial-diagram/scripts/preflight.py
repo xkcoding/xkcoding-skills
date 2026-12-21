@@ -1,4 +1,4 @@
-"""Probe the actual renderer and font from the same process environment as export."""
+"""在出图使用的进程环境中检查渲染器和字体。"""
 import argparse
 import os
 from pathlib import Path
@@ -33,7 +33,7 @@ def sample(family):
     result = subprocess.run(["rsvg-convert"], input=svg.encode(), capture_output=True,
                             timeout=15, check=True)
     if not result.stdout.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise ValueError("rsvg-convert did not return a PNG")
+        raise ValueError("rsvg-convert 没有输出 PNG")
     return result.stdout
 
 

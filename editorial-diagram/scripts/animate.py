@@ -19,7 +19,6 @@ import json
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,7 +27,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from preflight import add_tool_paths
 from render import check_renderer
 from palette import ACCENTS, DEFAULT_ACCENT, ROLES, accent_families  # noqa: E402  色值表只在 palette.py 定义
 
@@ -1165,13 +1163,6 @@ def overlap(a, b) -> bool:
 # 渲染
 # ---------------------------------------------------------------------------
 
-def need_tool(name):
-    if not shutil.which(name):
-        hint = {"rsvg-convert": "macOS：brew install librsvg；Debian / Ubuntu：sudo apt install librsvg2-bin",
-                "ffmpeg": "macOS：brew install ffmpeg；Debian / Ubuntu：sudo apt install ffmpeg"}[name]
-        fail(f"找不到 {name}（{hint}）")
-
-
 def rsvg(svg_text: str, out: Path, zoom: float):
     # 帧的 SVG 源写进临时目录，不放在输出旁边：输出名和源图同名时（preview -o overview.png）会覆盖并删掉源图
     with tempfile.TemporaryDirectory(prefix="ed-frame-") as tmp:
@@ -1218,7 +1209,6 @@ def default_out(args, suffix):
 
 
 def cmd_preview(args):
-    need_tool("rsvg-convert")
     sc = load(args)
     if sc.errors:
         fail(sc.errors)
@@ -1280,7 +1270,6 @@ def xml_escape(s):
 
 
 def cmd_render(args):
-    need_tool("rsvg-convert"); need_tool("ffmpeg")
     if not math.isfinite(args.zoom) or args.zoom <= 0 or not (2 <= args.colors <= 256):
         fail("--zoom 应 > 0，--colors 应在 2–256 之间")
     sc = load(args)
@@ -1289,7 +1278,7 @@ def cmd_render(args):
     ok, diff = sc.loop_check()
     if not ok:
         fail(f"首尾两帧不一致，第一个不同的元素：{diff}")
-    font = check_renderer(args.allow_fallback)
+    font = check_renderer(args.allow_fallback, require_ffmpeg=True)
     if args.mp4:
         encoders = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True)
         if "libx264" not in encoders.stdout.split():
@@ -1433,7 +1422,6 @@ def main():
             p.add_argument("--zoom", type=float, default=2.0, help="缩放，默认 2（与静态 @2x 一致）")
             p.add_argument("--colors", type=int, default=64, help="GIF 调色板颜色数，默认 64")
     args = ap.parse_args()
-    add_tool_paths()
     if not args.cmd:
         ap.error("缺少子命令（check / preview / render）")
     try:
